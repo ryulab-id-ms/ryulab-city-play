@@ -191,22 +191,27 @@ function buatAlam(THREE, grup) {
   grup.add(meshGarisAir);
 
   let waktu = 0;
+  let _akumGaris = 99;
   function perbarui(dt, opsi = {}) {
     waktu += dt;
+    _akumGaris += dt;
     const hujanAktif = !!(opsi && opsi.hujan);
-    for (let idxG = 0; idxG < garis.length; idxG++) {
-      const g = garis[idxG];
-      const total = g.panjang[g.panjang.length - 1], d = (g.geser + waktu * g.laju) % total;
-      let i = 1;
-      while (i < g.jalur.length - 1 && g.panjang[i] < d) i++;
-      const a = g.jalur[i - 1], b = g.jalur[i], k = (d - g.panjang[i - 1]) / (g.panjang[i] - g.panjang[i - 1] || 1);
-      bantu.position.set(a[0] + (b[0] - a[0]) * k + g.dx, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k + g.dz);
-      bantu.scale.set(g.sx, g.sy, g.sz);
-      bantu.rotation.set(0, 0, 0);
-      bantu.updateMatrix();
-      meshGarisAir.setMatrixAt(idxG, bantu.matrix);
+    if (_akumGaris >= 0.033) {
+      _akumGaris = 0;
+      for (let idxG = 0; idxG < garis.length; idxG++) {
+        const g = garis[idxG];
+        const total = g.panjang[g.panjang.length - 1], d = (g.geser + waktu * g.laju) % total;
+        let i = 1;
+        while (i < g.jalur.length - 1 && g.panjang[i] < d) i++;
+        const a = g.jalur[i - 1], b = g.jalur[i], k = (d - g.panjang[i - 1]) / (g.panjang[i] - g.panjang[i - 1] || 1);
+        bantu.position.set(a[0] + (b[0] - a[0]) * k + g.dx, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k + g.dz);
+        bantu.scale.set(g.sx, g.sy, g.sz);
+        bantu.rotation.set(0, 0, 0);
+        bantu.updateMatrix();
+        meshGarisAir.setMatrixAt(idxG, bantu.matrix);
+      }
+      if (meshGarisAir.instanceMatrix) meshGarisAir.instanceMatrix.needsUpdate = true;
     }
-    if (meshGarisAir.instanceMatrix) meshGarisAir.instanceMatrix.needsUpdate = true;
     for (let ia = 0; ia < daftarApiUnggun.length; ia++) {
       daftarApiUnggun[ia].perbarui(dt, { hujan: hujanAktif });
     }

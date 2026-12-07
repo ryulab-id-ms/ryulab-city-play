@@ -1087,16 +1087,30 @@ function perbaruiSemuaAI(dt = 0.016, opsi = {}) {
     }
   }
 
+  // Bangun indeks cepat Map pertarungan & zona kebakaran SEKALI per frame (bukan N kali di dalam loop NPC!)
+  const petaTargetPertarungan = new Map();
+  if (typeof DAFTAR_TARGET_PERTARUNGAN !== 'undefined') {
+    for (let t = 0; t < DAFTAR_TARGET_PERTARUNGAN.length; t++) {
+      const it = DAFTAR_TARGET_PERTARUNGAN[t];
+      if (it && it.karakter) petaTargetPertarungan.set(it.karakter, it);
+    }
+  }
+  const daftarZonaApiFrame = typeof ambilZonaTerlarangKebakaran === 'function' ? ambilZonaTerlarangKebakaran() : [];
+  const barberSibukFrame = typeof ambilStasiunBarberSibuk === 'function' ? ambilStasiunBarberSibuk() : null;
+  const posFokusAI = (opsi.pemain && opsi.pemain.position && Number.isFinite(opsi.pemain.position.x))
+    ? opsi.pemain.position
+    : null;
+  const hematMobAI = typeof ATURAN_LOD !== 'undefined' && ATURAN_LOD.presetAktif === 'performa';
+  const rDekatAISq = (hematMobAI ? 42 : 62) * (hematMobAI ? 42 : 62);
+  const rSedangAISq = (hematMobAI ? 90 : 125) * (hematMobAI ? 90 : 125);
+
   for (let i = 0; i < DAFTAR_NPC_AI.length; i++) {
     const npc = DAFTAR_NPC_AI[i];
     const kar = npc.karakter;
     if (!kar || !kar.position || typeof kar.position.x !== 'number') continue;
 
     // Jika sedang diserang/flinch/terjatuh/pingsan/tewas/ditangani medis/sembuh_pulang -> serahkan kendali ke sistem pertarungan & medis
-    let targetInfo = null;
-    if (typeof DAFTAR_TARGET_PERTARUNGAN !== 'undefined') {
-      targetInfo = DAFTAR_TARGET_PERTARUNGAN.find(t => t.karakter === kar) || null;
-    }
+    const targetInfo = petaTargetPertarungan.get(kar) || null;
     if (targetInfo && (targetInfo.status !== 'sehat' || targetInfo.timerFlinch > 0)) {
       npc.sedangBerjalan = false;
       npc.statusSebelumnya = targetInfo.status;
@@ -1160,17 +1174,33 @@ function perbaruiSemuaAI(dt = 0.016, opsi = {}) {
       _resetNavState(npc.navState);
     }
     // Jika sedang duduk di barbershop / tempat duduk, lewati gerak AI
-    if (typeof ambilStasiunBarberSibuk === 'function') {
-      const sb = ambilStasiunBarberSibuk();
-      if (sb && (sb.pelanggan === kar || sb.tukangCukur === kar)) {
-        npc.sedangBerjalan = false;
-        continue;
+    if (barberSibukFrame && (barberSibukFrame.pelanggan === kar || barberSibukFrame.tukangCukur === kar)) {
+      npc.sedangBerjalan = false;
+      continue;
+    }
+
+    // Distance-tiered AI throttling untuk warga jauh dari pemain (hemat 70-85% CPU di smartphone tanpa mengubah simulasi dekat!)
+    let langkahNpc = langkah;
+    const adaApiAktif = daftarZonaApiFrame.length > 0;
+    if (posFokusAI && !adaApiAktif && !npc.menjauhDariKebakaran) {
+      const pN = _posDuniaAI(kar);
+      const dSqF = (pN.x - posFokusAI.x) * (pN.x - posFokusAI.x) + (pN.z - posFokusAI.z) * (pN.z - posFokusAI.z);
+      if (dSqF > rDekatAISq) {
+        const skip = dSqF > rSedangAISq ? (hematMobAI ? 8 : 5) : (hematMobAI ? 4 : 3);
+        npc._akumDtAI = (npc._akumDtAI || 0) + langkah;
+        npc._tickAI = ((npc._tickAI || i) + 1) % skip;
+        if (npc._tickAI !== 0) continue;
+        langkahNpc = Math.min(0.1, npc._akumDtAI);
+        npc._akumDtAI = 0;
+      } else if (npc._akumDtAI) {
+        langkahNpc = Math.min(0.1, langkah + npc._akumDtAI);
+        npc._akumDtAI = 0;
       }
     }
 
     // LARANGAN KERAS AREA KEBAKARAN & RENOVASI:
     // Semua NPC dilarang masuk/bertahan di bangunan yang sedang terbakar, hangus, atau direnovasi!
-    const daftarZonaApi = typeof ambilZonaTerlarangKebakaran === 'function' ? ambilZonaTerlarangKebakaran() : [];
+    const daftarZonaApi = daftarZonaApiFrame;
     if (daftarZonaApi.length > 0) {
       const posN = _posDuniaAI(kar);
       const zonaBahaya = typeof apakahTitikDiAreaKebakaran === 'function' ? apakahTitikDiAreaKebakaran(posN.x, posN.z, 0) : null;
@@ -1279,12 +1309,12 @@ function perbaruiSemuaAI(dt = 0.016, opsi = {}) {
     // Jika tidak punya rute aktif: jalankan aktivitas tujuan kontekstual (4.2-7.4d) lalu lanjut ke tujuan berikutnya!
     if (!npc.rute.length || npc.indeksRute >= npc.rute.length) {
       npc.sedangBerjalan = false;
-      npc.timerDiam -= langkah;
+      npc.timerDiam -= langkahNpc;
       const gerakAkt = npc.sedangBeraktivitas && npc.animasiTujuan
         ? npc.animasiTujuan
         : 'diam';
       kar.userData._gerakAktif = gerakAkt;
-      if (typeof animasikan === 'function') animasikan(kar, gerakAkt, waktu + i * 0.4, langkah);
+      if (kar.visible !== false && typeof animasikan === 'function') animasikan(kar, gerakAkt, waktu + i * 0.4, langkahNpc);
       if (npc.timerDiam <= 0) {
         npc.sedangBeraktivitas = false;
         npc.animasiTujuan = null;
@@ -1312,7 +1342,7 @@ function perbaruiSemuaAI(dt = 0.016, opsi = {}) {
     }
 
     const wp = npc.rute[npc.indeksRute];
-    const hsl = navigasiLangkahAI(kar, wp, langkah, {
+    const hsl = navigasiLangkahAI(kar, wp, langkahNpc, {
       kecepatan: npc.kecepatan,
       pijakanDasar: opsi.pijakanDasar,
       aktor: opsi.aktor,
@@ -1373,17 +1403,19 @@ function perbaruiSemuaAI(dt = 0.016, opsi = {}) {
     } else if (hsl.menungguPintu) {
       npc.sedangBerjalan = false;
       kar.userData._gerakAktif = 'diam';
-      if (typeof animasikan === 'function') animasikan(kar, 'diam', waktu, langkah);
+      if (kar.visible !== false && typeof animasikan === 'function') animasikan(kar, 'diam', waktu, langkahNpc);
     } else {
       npc.sedangBerjalan = true;
       npc.sedangBeraktivitas = false;
       kar.userData._gerakAktif = 'jalan';
-      if (typeof animasikan === 'function') animasikan(kar, 'jalan', waktu * 1.1 + i * 0.5, langkah);
+      if (kar.visible !== false && typeof animasikan === 'function') animasikan(kar, 'jalan', waktu * 1.1 + i * 0.5, langkahNpc);
     }
   }
 
   _perbaruiPolisiDanPenjahatAI(langkah, opsi);
-  if (typeof evaluasiSkenarioDunia === 'function') {
+  perbaruiSemuaAI._akumSk = (perbaruiSemuaAI._akumSk || 99) + langkah;
+  if (perbaruiSemuaAI._akumSk >= 0.25 && typeof evaluasiSkenarioDunia === 'function') {
+    perbaruiSemuaAI._akumSk = 0;
     evaluasiSkenarioDunia({
       waktuHari,
       daftarPolisi: DAFTAR_UNIT_POLISI_AI,

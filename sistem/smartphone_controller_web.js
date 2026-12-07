@@ -140,12 +140,10 @@ function _suntikCssSmartphoneController(doc) {
       justify-content: center;
       gap: 1px;
       color: #f1f7f5;
-      background: rgba(16, 29, 34, 0.62);
-      border: 1.5px solid rgba(155, 231, 196, 0.36);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
-      transition: transform 0.06s ease, background 0.12s ease, border-color 0.12s ease;
+      background: rgba(14, 27, 32, 0.78);
+      border: 1.5px solid rgba(155, 231, 196, 0.42);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+      transition: transform 0.06s ease, background 0.1s ease, border-color 0.1s ease;
       cursor: pointer;
       padding: 0;
       margin: 0;

@@ -32,10 +32,72 @@ const ATURAN_RENDER_OPTIMASI = {
   },
   dprAdaptifAktif: true,
   dprMin: 0.78,
+  dprMinHP: 0.65,
   ambangFpsTurunDpr: 34,
   ambangFpsNaikDpr: 52,
   intervalCekAktorDetik: 0.45
 };
+
+// Bekukan matriks dunia (`matrixAutoUpdate = false`) pada seluruh node statis bangunan, jalan,
+// dinding, rak, & prop tak bergerak agar Three.js tidak mengalikan 40.000+ matriks 4x4 tiap frame!
+function _apakahSubtreeDinamis(node) {
+  if (!node) return true;
+  if (node.isInstancedMesh || node.isSprite || node.isLight) return true;
+  const ud = node.userData;
+  if (!ud) return false;
+  if (
+    ud.sendi || ud.wajah || ud.kendaraan || ud.apiUnggun || ud.apiBanaspati ||
+    ud.lampuLaluLintas || ud.palangSensor || ud.lift || ud.dapatDigeser ||
+    ud.pintu || ud.daunKiri || ud.daunKanan || ud.adalahLangit || ud.tipeVfx ||
+    ud.ikan || ud.perahu || ud.papanSelancar || ud.bendera || ud.efekPartikel ||
+    ud.dinamis === true
+  ) return true;
+  return false;
+}
+
+function bekukanMatriksStatis(root) {
+  if (!root) return 0;
+  const setDinamis = new Set();
+  if (typeof DAFTAR_PINTU !== 'undefined' && Array.isArray(DAFTAR_PINTU)) {
+    for (let i = 0; i < DAFTAR_PINTU.length; i++) {
+      const p = DAFTAR_PINTU[i];
+      if (!p) continue;
+      if (p.daunKiri) setDinamis.add(p.daunKiri);
+      if (p.daunKanan) setDinamis.add(p.daunKanan);
+      if (p.lampu) setDinamis.add(p.lampu);
+    }
+  }
+  if (typeof DAFTAR_PALANG_SENSOR !== 'undefined' && Array.isArray(DAFTAR_PALANG_SENSOR)) {
+    for (let i = 0; i < DAFTAR_PALANG_SENSOR.length; i++) {
+      const pl = DAFTAR_PALANG_SENSOR[i];
+      if (pl && pl.grup) setDinamis.add(pl.grup);
+      if (pl && pl.palang) setDinamis.add(pl.palang);
+    }
+  }
+  if (typeof DAFTAR_LIFT !== 'undefined' && Array.isArray(DAFTAR_LIFT)) {
+    for (let i = 0; i < DAFTAR_LIFT.length; i++) {
+      const lf = DAFTAR_LIFT[i];
+      if (lf && lf.kabin) setDinamis.add(lf.kabin);
+    }
+  }
+  let jumlahBeku = 0;
+  const jalan = (node, diDalamDinamis) => {
+    if (!node) return;
+    const dinamis = diDalamDinamis || setDinamis.has(node) || _apakahSubtreeDinamis(node);
+    if (Array.isArray(node.children)) {
+      for (let i = 0; i < node.children.length; i++) {
+        jalan(node.children[i], dinamis);
+      }
+    }
+    if (!dinamis && node !== root && !node.isGroup && (node.isMesh || node.geometry)) {
+      if (typeof node.updateMatrix === 'function') node.updateMatrix();
+      node.matrixAutoUpdate = false;
+      jumlahBeku++;
+    }
+  };
+  jalan(root, false);
+  return jumlahBeku;
+}
 
 function _aturCastShadowAktor(aktor, aktif) {
   if (!aktor) return;
@@ -54,8 +116,10 @@ function _aturCastShadowAktor(aktor, aktif) {
   setRec(aktor);
 }
 
-function buatPengelolaOptimasiRender(renderer, sistemLighting) {
-  let presetKini = (typeof ATURAN_LOD !== 'undefined' && ATURAN_LOD.presetAktif) || 'seimbang';
+function buatPengelolaOptimasiRender(renderer, sistemLighting, opsiInit = {}) {
+  const adalahHP = Boolean(opsiInit.adalahHP);
+  const dprLantai = adalahHP ? ATURAN_RENDER_OPTIMASI.dprMinHP : ATURAN_RENDER_OPTIMASI.dprMin;
+  let presetKini = (typeof ATURAN_LOD !== 'undefined' && ATURAN_LOD.presetAktif) || (adalahHP ? 'performa' : 'seimbang');
   let shadowSizeAktif = 1024;
   let shadowCadence = 2;
   let frameKe = 0;
@@ -70,6 +134,7 @@ function buatPengelolaOptimasiRender(renderer, sistemLighting) {
   let durasiFpsTinggi = 0;
   let akumCekAktor = 99;
   let aktorBayanganAktif = 0;
+  let nodeStatisBeku = 0;
 
   function _hitungDprTarget() {
     const devDpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
@@ -79,7 +144,7 @@ function buatPengelolaOptimasiRender(renderer, sistemLighting) {
     const faktor = (ATURAN_RENDER_OPTIMASI.dprAdaptifAktif && (typeof ATURAN_LOD === 'undefined' || ATURAN_LOD.autoFps))
       ? dprSkalaAdaptif
       : 1.0;
-    return Math.max(ATURAN_RENDER_OPTIMASI.dprMin, Math.min(devDpr, batas) * faktor);
+    return Math.max(dprLantai, Math.min(devDpr, batas) * faktor);
   }
 
   function _terapkanDpr() {
@@ -144,8 +209,8 @@ function buatPengelolaOptimasiRender(renderer, sistemLighting) {
       if (fps < ATURAN_RENDER_OPTIMASI.ambangFpsTurunDpr) {
         durasiFpsRendah += dt;
         durasiFpsTinggi = 0;
-        if (durasiFpsRendah >= 2.2 && dprSkalaAdaptif > ATURAN_RENDER_OPTIMASI.dprMin) {
-          dprSkalaAdaptif = Math.max(ATURAN_RENDER_OPTIMASI.dprMin, Number((dprSkalaAdaptif - 0.08).toFixed(2)));
+        if (durasiFpsRendah >= 2.2 && dprSkalaAdaptif > dprLantai) {
+          dprSkalaAdaptif = Math.max(dprLantai, Number((dprSkalaAdaptif - 0.08).toFixed(2)));
           durasiFpsRendah = 0;
           _terapkanDpr();
         }
@@ -209,10 +274,16 @@ function buatPengelolaOptimasiRender(renderer, sistemLighting) {
     }
   }
 
+  function bekukanAdegan(root) {
+    nodeStatisBeku = bekukanMatriksStatis(root);
+    return nodeStatisBeku;
+  }
+
   function ambilStatistik() {
     const infoGrid = typeof ambilStatistikGridKolisi === 'function' ? ambilStatistikGridKolisi() : null;
     return {
       preset: presetKini,
+      adalahHP,
       shadowSize: shadowSizeAktif,
       shadowCadence,
       dprAktif,
@@ -220,6 +291,7 @@ function buatPengelolaOptimasiRender(renderer, sistemLighting) {
       shadowPassTotal,
       shadowPassDilewati,
       aktorBayanganAktif,
+      nodeStatisBeku,
       gridKolisiSel: infoGrid ? infoGrid.jumlahSel : 0,
       gridKolisiStatis: infoGrid ? infoGrid.jumlahStatis : 0,
       gridKolisiDinamis: infoGrid ? infoGrid.jumlahDinamis : 0
@@ -231,6 +303,7 @@ function buatPengelolaOptimasiRender(renderer, sistemLighting) {
   return {
     terapkanPreset,
     tandaiBayanganKotor,
+    bekukanAdegan,
     sebelumRender,
     ambilStatistik
   };

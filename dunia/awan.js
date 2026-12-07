@@ -189,6 +189,7 @@ function buatSistemAwan(THREE, induk, opsi = {}) {
     grup.add(meshCumulusAtas, meshCumulusBawah, meshCirrus);
   }
 
+  let _akumUploadAwan = 99;
   let ringkasan = {
     jumlahAwan: daftarAwan.length,
     fase: 'siang',
@@ -223,6 +224,10 @@ function buatSistemAwan(THREE, induk, opsi = {}) {
     const targetSkala = hujan ? 1.28 : 1.0;
     const turunHujanY = hujan ? (modeDunia ? -3.0 : -8.5) : 0;
 
+    _akumUploadAwan += step;
+    const perluUploadAwan = pakaiInstanced && _akumUploadAwan >= 0.05;
+    if (perluUploadAwan) _akumUploadAwan = 0;
+
     for (let i = 0; i < daftarAwan.length; i++) {
       const aw = daftarAwan[i];
       const g = aw.grup;
@@ -244,7 +249,7 @@ function buatSistemAwan(THREE, induk, opsi = {}) {
         g.scale.set(skXZ, skY, skXZ);
       }
 
-      if (pakaiInstanced) {
+      if (perluUploadAwan) {
         const gx = g.position.x, gy = g.position.y, gz = g.position.z;
         if (aw.anakAtas) {
           for (let j = 0; j < aw.anakAtas.length; j++) {
@@ -279,7 +284,7 @@ function buatSistemAwan(THREE, induk, opsi = {}) {
       }
     }
 
-    if (pakaiInstanced) {
+    if (perluUploadAwan) {
       if (meshCumulusAtas.instanceMatrix) meshCumulusAtas.instanceMatrix.needsUpdate = true;
       if (meshCumulusBawah.instanceMatrix) meshCumulusBawah.instanceMatrix.needsUpdate = true;
       if (meshCirrus.instanceMatrix) meshCirrus.instanceMatrix.needsUpdate = true;

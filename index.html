@@ -196,6 +196,12 @@
 
   body.panel-hp-tutup #panelKontrol { display: none; }
   body.panel-hp-tutup #areaPreview { padding: 6px; gap: 4px; }
+  @media (pointer: coarse), (max-width: 920px) {
+    #petunjukMobil, #tombolBukaRambutFloat, #tombolKeluarBersih, #menuKeyBinding, #menuGayaRambut {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+  }
   @media (max-width: 759px) {
     #aplikasi { flex-direction: column-reverse; }
     #panelKontrol { width: 100%; height: auto; max-height: 44dvh; border-right: none; border-top: 1px solid var(--tepis); }
@@ -1116,11 +1122,24 @@
   const daftarGayaRambutFloat = document.getElementById('daftarGayaRambutFloat');
   const aksiCukurFloat = document.getElementById('aksiCukurFloat');
   const infoBankRambutFloat = document.getElementById('infoBankRambutFloat');
+  const _adalahPerangkatHP = typeof deteksiPerangkatSmartphone === 'function'
+    ? deteksiPerangkatSmartphone().adalahSmartphone
+    : false;
+  if (_adalahPerangkatHP && typeof aturPresetLOD === 'function') {
+    aturPresetLOD('performa');
+    ATURAN_LOD.outlineJauhAktif = false;
+  }
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }); }
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: !_adalahPerangkatHP,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false
+    });
+  }
   catch (e) { info.textContent = 'Perangkat atau browser ini tidak mendukung WebGL.'; return; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _adalahPerangkatHP ? 1 : 2));
+  renderer.shadowMap.enabled = !_adalahPerangkatHP;
   panggung.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -1132,7 +1151,7 @@
   let karakterAktifTerakhir = null;
   const sistemLighting = buatSistemLighting(THREE, scene, renderer);
   const pengelolaOptimasiRender = typeof buatPengelolaOptimasiRender === 'function'
-    ? buatPengelolaOptimasiRender(renderer, sistemLighting)
+    ? buatPengelolaOptimasiRender(renderer, sistemLighting, { adalahHP: _adalahPerangkatHP })
     : null;
   const { langit, matahari } = sistemLighting;
   const lantai = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 40),
@@ -1915,6 +1934,9 @@
     if (aktif) { scene.remove(aktif); aktif = null; }
     if (!peta) {
       peta = buatPeta(THREE);
+      if (pengelolaOptimasiRender && typeof pengelolaOptimasiRender.bekukanAdegan === 'function') {
+        pengelolaOptimasiRender.bekukanAdegan(peta.grup);
+      }
       if (typeof buatSistemVFX === 'function') {
         efekKendaraan = buatSistemVFX(THREE, peta.grup);
       }
@@ -3761,6 +3783,7 @@
         pemain: orang,
         posisiKamera: kamera.position,
         karakterFokus: fokusAktifKar,
+        overviewPeta: pengontrolKamera.state.jarak > 280,
         waktuHari: waktuHariKini,
         cuaca,
         kendaraanAktif: controller.state.sedangMengemudi ? controller.state.mobilAktif : null,
@@ -4182,7 +4205,7 @@
       const lTeks = lSt ? ` • Prop LOD: ${lSt.terlihat}/${lSt.total} (int:${lSt.interior}) • Skala:${lSt.skalaEfektif}x` : '';
       const roSt = pengelolaOptimasiRender ? pengelolaOptimasiRender.ambilStatistik() : null;
       const rTeks = roSt
-        ? ` • Shadow: ${roSt.shadowSize}px/${roSt.shadowCadence}f (hemat ${roSt.shadowPassDilewati}) • DPR: ${roSt.dprAktif} • Grid: ${roSt.gridKolisiSel} sel`
+        ? ` • Shadow: ${roSt.shadowSize}px/${roSt.shadowCadence}f (hemat ${roSt.shadowPassDilewati}) • DPR: ${roSt.dprAktif} • Grid: ${roSt.gridKolisiSel} sel • Beku: ${roSt.nodeStatisBeku}`
         : '';
       infoPerformaWebGL.textContent = `FPS: ${fps} • DC: ${dc} • Tris: ${tris.toLocaleString('id-ID')} • Geo: ${geos}${lTeks}${aTeks}${rTeks}`;
     }

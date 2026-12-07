@@ -347,6 +347,12 @@ function buatSistemLighting(THREE, scene, renderer) {
   if (sistemAwanPeta && sistemAwanPeta.grup) sistemAwanPeta.grup.visible = false;
   let jamSimulasi = waktu ? waktu.ambilJam() : 12.25;
   let akWaktuLangit = 0;
+  let akCekLampu = 99;
+  let lastLampuFx = NaN;
+  let lastLampuFz = NaN;
+  let lastLampuKunci = '';
+  let lastJalanMenyala = 0;
+  let lastInteriorMenyala = 0;
   let infoLangitTerakhir = { jam: jamSimulasi, fase: namaWaktu, matahari: null, bulan: null, awan: null };
 
   function _aturWarna(obj, hex) {
@@ -520,14 +526,18 @@ function buatSistemLighting(THREE, scene, renderer) {
         lampuDepanSpot.target.position.set(k.position.x + dx * 15, Math.max(-2, k.position.y - 0.35), k.position.z + dz * 15);
       }
       lampuDepanSpot.intensity = p.kuatSpotKendaraan;
+      lampuDepanSpot.visible = lampuDepanSpot.intensity > 0.001;
 
       const remNyala = !!(opsi.lampuRem || opsi.rem);
       const mundurBel = roda2 ? -1.06 : -2.25;
       lampuRemPoint.position.set(k.position.x + Math.sin((k.rotation && k.rotation.y) || 0) * mundurBel, k.position.y + 0.82, k.position.z + Math.cos((k.rotation && k.rotation.y) || 0) * mundurBel);
       lampuRemPoint.intensity = remNyala ? (malamAtauSore || namaCuaca === 'hujan' ? 2.4 : 1.15) : 0.22;
+      lampuRemPoint.visible = lampuRemPoint.intensity > 0.001;
     } else {
       lampuDepanSpot.intensity = 0;
+      lampuDepanSpot.visible = false;
       lampuRemPoint.intensity = 0;
+      lampuRemPoint.visible = false;
     }
 
     // Penerangan otonom lampu jalan & interior saat malam, dini_hari, sunset, sore, sunrise, atau hujan
@@ -539,88 +549,107 @@ function buatSistemLighting(THREE, scene, renderer) {
     const otonomAktif = malam || sunset || sore || sunrise || hujan;
     const faktorOtonom = malam ? 1.0 : (sunset ? 0.80 : (sore ? 0.58 : (sunrise ? 0.42 : (hujan ? 0.45 : 0))));
 
-    const kandidatJalan = [];
-    const kandidatInterior = [];
-    for (let i = 0; i < DAFTAR_LAMPU_OTONOM.length; i++) {
-      const ent = DAFTAR_LAMPU_OTONOM[i];
-      if (!ent || !ent.grup) continue;
-      const terlihat = _objekTerlihat(ent.grup, scene);
-      const nyala = otonomAktif && terlihat;
+    // Throttle pemindaian & pengurutan DAFTAR_LAMPU_OTONOM setiap 0.22 detik (atau segera saat fase/cuaca/posisi berubah)
+    akCekLampu += dtLangit;
+    const modeHematLampu = typeof ATURAN_LOD !== 'undefined' && ATURAN_LOD.presetAktif === 'performa';
+    const kunciLampu = `${namaWaktu}|${namaCuaca}|${luar ? 1 : 0}|${DAFTAR_LAMPU_OTONOM.length}|${modeHematLampu ? 1 : 0}`;
+    const geserLampuSq = Number.isFinite(lastLampuFx) ? ((fx - lastLampuFx) * (fx - lastLampuFx) + (fz - lastLampuFz) * (fz - lastLampuFz)) : Infinity;
+    if (akCekLampu >= 0.22 || kunciLampu !== lastLampuKunci || geserLampuSq > 9.0) {
+      akCekLampu = 0;
+      lastLampuKunci = kunciLampu;
+      lastLampuFx = fx;
+      lastLampuFz = fz;
+      const kandidatJalan = [];
+      const kandidatInterior = [];
+      for (let i = 0; i < DAFTAR_LAMPU_OTONOM.length; i++) {
+        const ent = DAFTAR_LAMPU_OTONOM[i];
+        if (!ent || !ent.grup) continue;
+        const terlihat = _objekTerlihat(ent.grup, scene);
+        const nyala = otonomAktif && terlihat;
 
-      if (Array.isArray(ent.panelMaterial)) {
-        const hexEmissive = nyala
-          ? (malam ? (ent.warnaNyala ?? 0xffe8a3) : (ent.warnaSore ?? 0xffd27d))
-          : (ent.warnaMati ?? 0x262d38);
-        for (let m = 0; m < ent.panelMaterial.length; m++) {
-          const mat = ent.panelMaterial[m];
-          if (mat && mat.emissive && typeof mat.emissive.setHex === 'function') {
-            mat.emissive.setHex(hexEmissive);
+        if (Array.isArray(ent.panelMaterial)) {
+          const hexEmissive = nyala
+            ? (malam ? (ent.warnaNyala ?? 0xffe8a3) : (ent.warnaSore ?? 0xffd27d))
+            : (ent.warnaMati ?? 0x262d38);
+          for (let m = 0; m < ent.panelMaterial.length; m++) {
+            const mat = ent.panelMaterial[m];
+            if (mat && mat.emissive && typeof mat.emissive.setHex === 'function') {
+              mat.emissive.setHex(hexEmissive);
+            }
+          }
+        }
+        if (Array.isArray(ent.berkas)) {
+          for (let b = 0; b < ent.berkas.length; b++) {
+            const bk = ent.berkas[b];
+            if (!bk) continue;
+            bk.visible = nyala;
+            if (nyala) aturIntensitasBerkasVolumetrik(bk, faktorOtonom);
+          }
+        }
+        if (Array.isArray(ent.pendar)) {
+          for (let d = 0; d < ent.pendar.length; d++) {
+            const pd = ent.pendar[d];
+            if (!pd) continue;
+            pd.visible = nyala;
+            if (nyala && pd.material) {
+              pd.material.opacity = (pd.userData.opasitasDasar || 0.32) * faktorOtonom;
+            }
+          }
+        }
+
+        if (nyala && Array.isArray(ent.posisiLokal)) {
+          const defaultIntenMalam = ent.tipe === 'interior' ? 0.95 : 1.25;
+          const defaultIntenSore = ent.tipe === 'interior' ? 0.45 : 0.62;
+          const inten = (malam ? (ent.intensitasMalam ?? defaultIntenMalam) : (ent.intensitasSore ?? defaultIntenSore)) * faktorOtonom;
+          const jarakMaks = ent.jarak ?? (ent.tipe === 'interior' ? 22 : 18);
+          const batasCari = ent.tipe === 'interior' ? 95 : 75;
+          for (let pt = 0; pt < ent.posisiLokal.length; pt++) {
+            const lp = ent.posisiLokal[pt];
+            const wp = _posisiDuniaObjek(ent.grup, lp.x || 0, lp.y || 0, lp.z || 0);
+            const dist = Math.hypot(wp.x - fx, wp.z - fz);
+            if (dist <= batasCari) {
+              const rek = { wp, dist, inten, jarak: jarakMaks, warna: ent.warnaCahaya };
+              if (ent.tipe === 'interior') kandidatInterior.push(rek);
+              else kandidatJalan.push(rek);
+            }
           }
         }
       }
-      if (Array.isArray(ent.berkas)) {
-        for (let b = 0; b < ent.berkas.length; b++) {
-          const bk = ent.berkas[b];
-          if (!bk) continue;
-          bk.visible = nyala;
-          if (nyala) aturIntensitasBerkasVolumetrik(bk, faktorOtonom);
-        }
-      }
-      if (Array.isArray(ent.pendar)) {
-        for (let d = 0; d < ent.pendar.length; d++) {
-          const pd = ent.pendar[d];
-          if (!pd) continue;
-          pd.visible = nyala;
-          if (nyala && pd.material) {
-            pd.material.opacity = (pd.userData.opasitasDasar || 0.32) * faktorOtonom;
-          }
-        }
-      }
 
-      if (nyala && Array.isArray(ent.posisiLokal)) {
-        const defaultIntenMalam = ent.tipe === 'interior' ? 0.95 : 1.25;
-        const defaultIntenSore = ent.tipe === 'interior' ? 0.45 : 0.62;
-        const inten = (malam ? (ent.intensitasMalam ?? defaultIntenMalam) : (ent.intensitasSore ?? defaultIntenSore)) * faktorOtonom;
-        const jarakMaks = ent.jarak ?? (ent.tipe === 'interior' ? 22 : 18);
-        const batasCari = ent.tipe === 'interior' ? 95 : 75;
-        for (let pt = 0; pt < ent.posisiLokal.length; pt++) {
-          const lp = ent.posisiLokal[pt];
-          const wp = _posisiDuniaObjek(ent.grup, lp.x || 0, lp.y || 0, lp.z || 0);
-          const dist = Math.hypot(wp.x - fx, wp.z - fz);
-          if (dist <= batasCari) {
-            const rek = { wp, dist, inten, jarak: jarakMaks, warna: ent.warnaCahaya };
-            if (ent.tipe === 'interior') kandidatInterior.push(rek);
-            else kandidatJalan.push(rek);
-          }
+      kandidatJalan.sort((a, b) => a.dist - b.dist);
+      kandidatInterior.sort((a, b) => a.dist - b.dist);
+      const batasJalan = modeHematLampu ? 2 : poolLampuJalan.length;
+      const batasInt = modeHematLampu ? 1 : poolLampuInterior.length;
+      for (let i = 0; i < poolLampuJalan.length; i++) {
+        const pl = poolLampuJalan[i];
+        const kd = i < batasJalan ? kandidatJalan[i] : null;
+        if (kd && kd.inten > 0.001) {
+          pl.position.set(kd.wp.x, kd.wp.y, kd.wp.z);
+          pl.intensity = kd.inten;
+          pl.distance = kd.jarak;
+          pl.visible = true;
+          if (kd.warna !== undefined) _aturWarna(pl, kd.warna);
+        } else {
+          pl.intensity = 0;
+          pl.visible = false;
         }
       }
-    }
-
-    kandidatJalan.sort((a, b) => a.dist - b.dist);
-    kandidatInterior.sort((a, b) => a.dist - b.dist);
-    for (let i = 0; i < poolLampuJalan.length; i++) {
-      const pl = poolLampuJalan[i];
-      const kd = kandidatJalan[i];
-      if (kd) {
-        pl.position.set(kd.wp.x, kd.wp.y, kd.wp.z);
-        pl.intensity = kd.inten;
-        pl.distance = kd.jarak;
-        if (kd.warna !== undefined) _aturWarna(pl, kd.warna);
-      } else {
-        pl.intensity = 0;
+      for (let i = 0; i < poolLampuInterior.length; i++) {
+        const pi = poolLampuInterior[i];
+        const kd = i < batasInt ? kandidatInterior[i] : null;
+        if (kd && kd.inten > 0.001) {
+          pi.position.set(kd.wp.x, kd.wp.y, kd.wp.z);
+          pi.intensity = kd.inten;
+          pi.distance = kd.jarak;
+          pi.visible = true;
+          if (kd.warna !== undefined) _aturWarna(pi, kd.warna);
+        } else {
+          pi.intensity = 0;
+          pi.visible = false;
+        }
       }
-    }
-    for (let i = 0; i < poolLampuInterior.length; i++) {
-      const pi = poolLampuInterior[i];
-      const kd = kandidatInterior[i];
-      if (kd) {
-        pi.position.set(kd.wp.x, kd.wp.y, kd.wp.z);
-        pi.intensity = kd.inten;
-        pi.distance = kd.jarak;
-        if (kd.warna !== undefined) _aturWarna(pi, kd.warna);
-      } else {
-        pi.intensity = 0;
-      }
+      lastJalanMenyala = Math.min(batasJalan, kandidatJalan.length);
+      lastInteriorMenyala = Math.min(batasInt, kandidatInterior.length);
     }
 
     return {
@@ -632,8 +661,8 @@ function buatSistemLighting(THREE, scene, renderer) {
       langit: infoLangitTerakhir,
       faktorBerkas: p.faktorBerkasKendaraan,
       lampuOtonomAktif: otonomAktif,
-      jumlahJalanMenyala: Math.min(poolLampuJalan.length, kandidatJalan.length),
-      jumlahInteriorMenyala: Math.min(poolLampuInterior.length, kandidatInterior.length)
+      jumlahJalanMenyala: lastJalanMenyala,
+      jumlahInteriorMenyala: lastInteriorMenyala
     };
   }
 

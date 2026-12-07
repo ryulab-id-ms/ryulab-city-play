@@ -29,12 +29,43 @@ function halusTerrain(k) {
   return k * k * (3 - 2 * k);
 }
 
+// Cache tinggi simpul jaring terrain 201x201 (langkah 4m, -400..400) agar tinggiJaringTanah O(1) dan bit-identik!
+let _cacheGridTerrain = null;
+let _cacheGridRefLokasi = null;
+let _cacheGridRefJalan = 0;
+
+function _cekSimpulGridTerrain(x, z, daftarLokasi, daftarAliran, posKolam) {
+  if (x < -400 || x > 400 || z < -400 || z > 400) return -1;
+  const rx = (x + 400) * 0.25;
+  const rz = (z + 400) * 0.25;
+  const ix = rx | 0;
+  const iz = rz | 0;
+  if (ix !== rx || iz !== rz) return -1;
+  if (typeof LOKASI_PETA !== 'undefined' && daftarLokasi !== LOKASI_PETA) return -1;
+  if (typeof ALIRAN !== 'undefined' && daftarAliran !== ALIRAN) return -1;
+  if (typeof KOLAM !== 'undefined' && posKolam !== KOLAM) return -1;
+  const jmlJalan = typeof JALAN !== 'undefined' ? JALAN.length : 0;
+  if (!_cacheGridTerrain || _cacheGridRefLokasi !== daftarLokasi || _cacheGridRefJalan !== jmlJalan) {
+    _cacheGridTerrain = new Float64Array(201 * 201);
+    _cacheGridTerrain.fill(NaN);
+    _cacheGridRefLokasi = daftarLokasi;
+    _cacheGridRefJalan = jmlJalan;
+  }
+  return iz * 201 + ix;
+}
+
 // Hitung elevasi dasar tanah di koordinat (x, z) termasuk kontur gunung, sungai, danau, dan perataan lahan/jalan
 function hitungTinggiTerrainDasar(x, z, konteks = {}) {
   const daftarLokasi = konteks.lokasiPeta || (typeof LOKASI_PETA !== 'undefined' ? LOKASI_PETA : []);
   const fSungaiZ = konteks.sungaiZ || (typeof sungaiZ === 'function' ? sungaiZ : (() => 40));
   const daftarAliran = konteks.aliran || (typeof ALIRAN !== 'undefined' ? ALIRAN : []);
   const posKolam = konteks.kolam || (typeof KOLAM !== 'undefined' ? KOLAM : [-197, -197]);
+
+  const idxGrid = _cekSimpulGridTerrain(x, z, daftarLokasi, daftarAliran, posKolam);
+  if (idxGrid >= 0) {
+    const tersimpan = _cacheGridTerrain[idxGrid];
+    if (tersimpan === tersimpan) return tersimpan; // bukan NaN -> O(1) hit!
+  }
 
   let h = ATURAN_TERRAIN.tinggiDasar
     + 2.4 * Math.sin(x * 0.025) * Math.cos(z * 0.021)
@@ -89,7 +120,9 @@ function hitungTinggiTerrainDasar(x, z, konteks = {}) {
   const mLautZ = halusTerrain((z - 299) / 11) * halusTerrain((392 - z) / 10);
   air = Math.max(air, mPantaiX * mLautZ);
 
-  return h * (1 - air) - 4 * air;
+  const hasilTinggi = h * (1 - air) - 4 * air;
+  if (idxGrid >= 0) _cacheGridTerrain[idxGrid] = hasilTinggi;
+  return hasilTinggi;
 }
 
 // Tentukan warna vertex permukaan terrain berdasarkan ketinggian, pantai pasir, tebing air terjun, & puncak gunung

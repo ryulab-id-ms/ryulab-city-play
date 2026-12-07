@@ -111,26 +111,52 @@ function tinggiJaringTanah(x, z, fungsiTinggi) {
   return c2 + (b - c2) * (1 - fx) + (d - c2) * (1 - fz);
 }
 
-function _titikHalusRuas(jenis, t) {
+const _cacheRuasHalus = new WeakMap();
+function _infoRuasJalan(jenis, t) {
+  let c = _cacheRuasHalus.get(t);
+  if (c && c.jenis === jenis) return c;
   const def = DAFTAR_JALAN.find(d => d.titik === t);
   const rKustom = def && def.radiusTikungan;
+  let halus = t;
   if (jenis === 'setapak' && typeof haluskanJalurSetapak === 'function') {
-    return haluskanJalurSetapak(t, rKustom || 7.5);
-  }
-  if (jenis !== 'setapak' && typeof haluskanJalurJalanRaya === 'function') {
+    halus = haluskanJalurSetapak(t, rKustom || 7.5);
+  } else if (jenis !== 'setapak' && typeof haluskanJalurJalanRaya === 'function') {
     const r = rKustom || (jenis === 'tol' ? 14.0 : 9.0);
-    return haluskanJalurJalanRaya(t, r, 10);
+    halus = haluskanJalurJalanRaya(t, r, 10);
   }
-  return t;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < halus.length; i++) {
+    const px = halus[i][0], pz = halus[i][1];
+    if (px < minX) minX = px; if (px > maxX) maxX = px;
+    if (pz < minZ) minZ = pz; if (pz > maxZ) maxZ = pz;
+  }
+  for (let i = 0; i < t.length; i++) {
+    const px = t[i][0], pz = t[i][1];
+    if (px < minX) minX = px; if (px > maxX) maxX = px;
+    if (pz < minZ) minZ = pz; if (pz > maxZ) maxZ = pz;
+  }
+  const setengah = (JENIS_JALAN[jenis] ? JENIS_JALAN[jenis].lebar : 6) * 0.5;
+  c = { jenis, halus, asli: t, minX, maxX, minZ, maxZ, setengah };
+  _cacheRuasHalus.set(t, c);
+  return c;
+}
+
+function _titikHalusRuas(jenis, t) {
+  return _infoRuasJalan(jenis, t).halus;
 }
 
 // Ratakan medan untuk jalan raya dan tol (setapak mengikuti kontur bukit)
 function ratakanMedanJalan(x, z, h, fungsiHalus) {
-  for (const [jenis, t] of JALAN) {
+  for (let jIdx = 0; jIdx < JALAN.length; jIdx++) {
+    const jenis = JALAN[jIdx][0], t = JALAN[jIdx][1];
     if (jenis === 'setapak') continue;
-    const daftar = _titikHalusRuas(jenis, t);
+    const info = _infoRuasJalan(jenis, t);
+    const pad = info.setengah + 14.5;
+    if (x < info.minX - pad || x > info.maxX + pad || z < info.minZ - pad || z > info.maxZ + pad) continue;
+    const daftar = info.halus;
+    const batas = info.setengah + 4.2;
     for (let i = 1; i < daftar.length; i++) {
-      h *= fungsiHalus((jarakRuas(x, z, daftar[i - 1], daftar[i]) - JENIS_JALAN[jenis].lebar / 2 - 4.2) / 10);
+      h *= fungsiHalus((jarakRuas(x, z, daftar[i - 1], daftar[i]) - batas) / 10);
     }
   }
   return h;
@@ -140,15 +166,22 @@ function ratakanMedanJalan(x, z, h, fungsiHalus) {
 function tinggiDiJalan(x, z, fungsiTinggi) {
   const hJemb = tinggiPendekatanJembatan(x, z);
   if (hJemb !== null) return hJemb;
-  for (const [jenis, t] of JALAN) {
-    const daftarList = [_titikHalusRuas(jenis, t), t];
-    for (let dIdx = 0; dIdx < daftarList.length; dIdx++) {
-      const daftar = daftarList[dIdx];
-      for (let i = 1; i < daftar.length; i++) {
-        if (jarakRuas(x, z, daftar[i - 1], daftar[i]) < JENIS_JALAN[jenis].lebar / 2) {
-          const dasar = jenis === 'setapak' ? tinggiJaringTanah(x, z, fungsiTinggi) : Math.max(fungsiTinggi(x, z), 0);
-          return dasar + ANGKAT[jenis];
-        }
+  for (let jIdx = 0; jIdx < JALAN.length; jIdx++) {
+    const jenis = JALAN[jIdx][0], t = JALAN[jIdx][1];
+    const info = _infoRuasJalan(jenis, t);
+    const setengah = info.setengah;
+    if (x < info.minX - setengah || x > info.maxX + setengah || z < info.minZ - setengah || z > info.maxZ + setengah) continue;
+    const halus = info.halus;
+    for (let i = 1; i < halus.length; i++) {
+      if (jarakRuas(x, z, halus[i - 1], halus[i]) < setengah) {
+        const dasar = jenis === 'setapak' ? tinggiJaringTanah(x, z, fungsiTinggi) : Math.max(fungsiTinggi(x, z), 0);
+        return dasar + ANGKAT[jenis];
+      }
+    }
+    for (let i = 1; i < t.length; i++) {
+      if (jarakRuas(x, z, t[i - 1], t[i]) < setengah) {
+        const dasar = jenis === 'setapak' ? tinggiJaringTanah(x, z, fungsiTinggi) : Math.max(fungsiTinggi(x, z), 0);
+        return dasar + ANGKAT[jenis];
       }
     }
   }

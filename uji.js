@@ -476,8 +476,8 @@ if (ctx.PR_SZ.tinggiFisikKarakter(ctx.PR_SZ.ATURAN_PROPORSI.skalaKarakterPeta) >
   throw new Error('proporsi tinggi manusia peta kebesaran');
 }
 vm.runInContext(fs.readFileSync('sistem/physics.js','utf8')+';this.PH={ATURAN_PHYSICS,evaluasiPermukaanFisik,perbaruiFisikaAirKarakter,hitungOrientasiMedan4Roda,perbaruiDinamikaLajuMobil,perbaruiFisikaSuspensiKendaraan}',ctx);
-vm.runInContext(fs.readFileSync('sistem/lod.js','utf8')+';this.LD={ATURAN_LOD,hitungRentangKameraLOD,buatPengelolaLOD}',ctx);
-vm.runInContext(fs.readFileSync('sistem/render_optimasi.js','utf8')+';this.RO={ATURAN_RENDER_OPTIMASI,buatPengelolaOptimasiRender}',ctx);
+vm.runInContext(fs.readFileSync('sistem/lod.js','utf8')+';this.LD={ATURAN_LOD,hitungRentangKameraLOD,buatPengelolaLOD,perbaruiVisibilitasLODAktor,perbaruiVisibilitasLODKendaraan}',ctx);
+vm.runInContext(fs.readFileSync('sistem/render_optimasi.js','utf8')+';this.RO={ATURAN_RENDER_OPTIMASI,bekukanMatriksStatis,buatPengelolaOptimasiRender}',ctx);
 vm.runInContext(fs.readFileSync('sistem/waktu.js','utf8')+';this.WK={DAFTAR_WAKTU,ATURAN_WAKTU,tentukanFaseDariJam,formatJamWIB,buatSistemWaktu}',ctx);
 vm.runInContext(fs.readFileSync('sistem/cuaca.js','utf8')+';this.CC={DAFTAR_CUACA,ATURAN_CUACA,hitungPaletCuacaWaktu,buatSistemCuaca}',ctx);
 vm.runInContext(fs.readFileSync('dunia/matahari.js','utf8'),ctx);
@@ -6355,6 +6355,81 @@ ctx.TR.bersihkanTrafficAI();
     throw new Error('12ag: katalog_proyek.js belum mencatat sistem/smartphone_controller_web.js (total: ' + ctx.KAT.DAFTAR_FILE_PROYEK.length + ')');
   }
   console.log(`12ag OK: Smartphone Controller Web (Joystick 360° + D-Pad WASD + Mode Mengemudi + 16 Shortcut + Anti-Stuck) lulus! file: ${ctx.KAT.DAFTAR_FILE_PROYEK.length}`);
+}
+
+// 12ah. Uji Optimasi FPS Smartphone & WebGL (Cache kurva jalan & heightmap Float64 terrain,
+//       Universal Actor & Vehicle Distance LOD, Pembekuan Matriks Statis, Dynamic Shader Light Culling,
+//       Zero backdrop-filter di HP, & Auto-Profil Performa + antialias:false di Smartphone)
+{
+  const LD = ctx.LD;
+  const RO = ctx.RO;
+  const htmlAH = fs.readFileSync('index.html', 'utf8');
+  const hpSrcAH = fs.readFileSync('sistem/smartphone_controller_web.js', 'utf8');
+  const jlnSrcAH = fs.readFileSync('dunia/jalan.js', 'utf8');
+  const terSrcAH = fs.readFileSync('dunia/terrain.js', 'utf8');
+
+  // 1. Cache ruas jalan & heightmap terrain Float64Array aktif dan konsisten
+  if (!jlnSrcAH.includes('_cacheRuasHalus') || !terSrcAH.includes('_cacheGridTerrain')) {
+    throw new Error('12ah: cache kurva jalan (_cacheRuasHalus) atau heightmap terrain (_cacheGridTerrain) hilang');
+  }
+  const h1 = M.tinggiPeta(0, -8);
+  const h2 = M.tinggiPeta(0, -8);
+  const h3 = M.tinggiPeta(-196, -196);
+  const h4 = M.tinggiPeta(-196, -196);
+  if (!Number.isFinite(h1) || h1 !== h2 || h3 !== h4) {
+    throw new Error('12ah: hasil cache heightmap terrain tidak konsisten');
+  }
+
+  // 2. Universal Actor & Vehicle LOD culling
+  const prSimpanAH = LD.ATURAN_LOD.presetAktif;
+  vm.runInContext('aturPresetLOD("performa")', ctx);
+  const akDekatAH = ctx.buatKarakter(THREE, ctx.T[0]); akDekatAH.position.set(5, 0, 5);
+  const akJauhAH = ctx.buatKarakter(THREE, ctx.T[0]); akJauhAH.position.set(220, 0, 220);
+  const vAkD = LD.perbaruiVisibilitasLODAktor(akDekatAH, { x: 0, y: 2, z: 0 });
+  const vAkJ = LD.perbaruiVisibilitasLODAktor(akJauhAH, { x: 0, y: 2, z: 0 });
+  if (!vAkD || !akDekatAH.visible || vAkJ || akJauhAH.visible) {
+    throw new Error('12ah: perbaruiVisibilitasLODAktor gagal menyembunyikan aktor jauh di preset performa');
+  }
+  const mobDekatAH = { position: new V(10, 0, 10), visible: true };
+  const mobJauhAH = { position: new V(260, 0, 260), visible: true };
+  const mobWajibAH = { position: new V(260, 0, 260), visible: true };
+  const stKendAH = LD.perbaruiVisibilitasLODKendaraan([mobDekatAH, mobJauhAH, mobWajibAH], { x: 0, y: 2, z: 0 }, { kendaraanWajib: mobWajibAH });
+  if (stKendAH.terlihat !== 2 || !mobDekatAH.visible || mobJauhAH.visible || !mobWajibAH.visible) {
+    throw new Error('12ah: perbaruiVisibilitasLODKendaraan gagal menyaring kendaraan jauh: ' + JSON.stringify(stKendAH));
+  }
+  vm.runInContext(`aturPresetLOD("${prSimpanAH}")`, ctx);
+
+  // 3. Pembekuan matriks statis (bekukanMatriksStatis) membekukan mesh statis & tetap menyisakan mesh dinamis/pintu/karakter
+  const rootBeku = new THREE.Group();
+  const mStatis = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial());
+  mStatis.matrixAutoUpdate = true;
+  const mPintuDin = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial());
+  mPintuDin.matrixAutoUpdate = true;
+  mPintuDin.userData.dinamis = true;
+  rootBeku.add(mStatis, mPintuDin, akDekatAH);
+  const jmlBeku = RO.bekukanMatriksStatis(rootBeku);
+  if (jmlBeku !== 1 || mStatis.matrixAutoUpdate !== false || mPintuDin.matrixAutoUpdate !== true) {
+    throw new Error(`12ah: bekukanMatriksStatis tidak akurat: beku=${jmlBeku} statis=${mStatis.matrixAutoUpdate} pintu=${mPintuDin.matrixAutoUpdate}`);
+  }
+
+  // 4. Lampu shader mati saat siang (`visible = false` bila intensity === 0)
+  const scLightAH = new THREE.Group();
+  const ltAH = ctx.LT.buatSistemLighting(THREE, scLightAH, { shadowMap: { enabled: false, type: 0 } });
+  ltAH.aturWaktu('siang');
+  ltAH.perbarui({ dt: 0.05, diPeta: true, hujan: false, fokus: { x: 0, y: 0, z: 0 } });
+  const lampuJalanNyalaSiang = ltAH.poolLampuJalan.some(l => l.visible);
+  if (lampuJalanNyalaSiang || ltAH.lampuDepanSpot.visible || ltAH.lampuRemPoint.visible) {
+    throw new Error('12ah: PointLight/SpotLight nonaktif seharusnya visible=false agar keluar dari loop shader GPU');
+  }
+
+  // 5. Smartphone bebas backdrop-filter blur & auto-profil mobile di index.html
+  if (hpSrcAH.includes('backdrop-filter')) {
+    throw new Error('12ah: sistem/smartphone_controller_web.js masih memakai backdrop-filter (penyebab lag GPU HP!)');
+  }
+  for (const tk of ['_adalahPerangkatHP', 'antialias: !_adalahPerangkatHP', 'bekukanAdegan(peta.grup)', 'backdrop-filter: none !important']) {
+    if (!htmlAH.includes(tk)) throw new Error('12ah: optimasi HP belum terpasang di index.html: ' + tk);
+  }
+  console.log(`12ah OK: Optimasi FPS Smartphone (Cache Jalan/Terrain Float64, Actor/Vehicle/Building LOD, Freeze Matriks Statis, Culling Lampu Shader, 0 backdrop-filter HP, & Auto-Profil Performa Mobile) lulus!`);
 }
 
 console.log('kolisi.js & kamera_ruangan.js jalan, kotak 3D:', ctx.KL.RINTANGAN_3D.length, 'bangunan:', statKolisi.bangunan, 'objek:', statKolisi.objek, 'alam:', statKolisi.alam, 'jalan:', statKolisi.jalan, 'lantai:', statKolisi.lantai, 'bagianHumanoid:', bagHuman.length, 'jarakCamRuang:', jarakCamKeKar.toFixed(2), 'puncak kepala pintu:', maksKepalaPintu.toFixed(2));

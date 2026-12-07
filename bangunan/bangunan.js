@@ -223,28 +223,56 @@ function perbaruiBangunan(dt, posisiKarakter, waktu = 0, opsiSensor = {}) {
     if (p.blok) p.blok.aktif = p.progres < 0.65;
   }
 
+  const modeHematBgn = typeof ATURAN_LOD !== 'undefined' && ATURAN_LOD.presetAktif === 'performa' && dt < 0.08 && Boolean(posisiKarakter);
+  perbaruiBangunan._tick = ((perbaruiBangunan._tick || 0) + 1) | 0;
+  const jalankanZonaJauh = (kunci, zx, zz, batasJarak) => {
+    if (!modeHematBgn) return dt;
+    const dx = (posisiKarakter.x || 0) - zx;
+    const dz = (posisiKarakter.z || 0) - zz;
+    if (dx * dx + dz * dz <= batasJarak * batasJarak) return dt;
+    const mapAk = perbaruiBangunan._akumZona || (perbaruiBangunan._akumZona = {});
+    mapAk[kunci] = (mapAk[kunci] || 0) + dt;
+    if (perbaruiBangunan._tick % 5 !== 0) return 0;
+    const dtOut = Math.min(0.1, mapAk[kunci]);
+    mapAk[kunci] = 0;
+    return dtOut;
+  };
+
   if (typeof perbaruiSensor === 'function') {
     perbaruiSensor(dt, { posisiKarakter, ...opsiSensor });
   }
   const dukaPause = typeof apakahAktivitasNPCDipauseDuka === 'function' && apakahAktivitasNPCDipauseDuka();
   if (!dukaPause && typeof perbaruiSistemPantai === 'function') {
-    perbaruiSistemPantai(dt, waktu, opsiSensor);
+    const dtPantai = jalankanZonaJauh('pantai', -255, 295, 130);
+    if (dtPantai > 0) perbaruiSistemPantai(dtPantai, waktu, opsiSensor);
   }
   if (!dukaPause && typeof perbaruiSistemDanau === 'function') {
-    perbaruiSistemDanau(dt, waktu, opsiSensor);
+    const dtDanau = jalankanZonaJauh('danau', -240, 190, 130);
+    if (dtDanau > 0) perbaruiSistemDanau(dtDanau, waktu, opsiSensor);
   }
   if (typeof perbaruiSistemHantu === 'function') {
-    perbaruiSistemHantu(dt, waktu, opsiSensor);
+    const dtHantu = jalankanZonaJauh('hantu', -295, -110, 130);
+    if (dtHantu > 0) perbaruiSistemHantu(dtHantu, waktu, opsiSensor);
   }
   if (!dukaPause && typeof perbaruiSistemMasjid === 'function') {
-    perbaruiSistemMasjid(dt, waktu, {
-      pemain: opsiSensor && opsiSensor.pemain,
-      waktuHari: opsiSensor && opsiSensor.waktuHari,
-      cuaca: opsiSensor && opsiSensor.cuaca
-    });
+    const dtMasjid = jalankanZonaJauh('masjid', -112, -94, 110);
+    if (dtMasjid > 0) {
+      perbaruiSistemMasjid(dtMasjid, waktu, {
+        pemain: opsiSensor && opsiSensor.pemain,
+        waktuHari: opsiSensor && opsiSensor.waktuHari,
+        cuaca: opsiSensor && opsiSensor.cuaca
+      });
+    }
   }
   if (!dukaPause && typeof perbaruiAktorAlam === 'function') {
-    perbaruiAktorAlam(dt, waktu, opsiSensor || {});
+    const dtAlam = modeHematBgn ? ((perbaruiBangunan._tick % 3 === 0) ? Math.min(0.1, dt * 3) : 0) : dt;
+    if (dtAlam > 0) perbaruiAktorAlam(dtAlam, waktu, opsiSensor || {});
+  }
+  if (typeof perbaruiVisibilitasLODKendaraan === 'function' && opsiSensor && Array.isArray(opsiSensor.daftarKendaraan) && opsiSensor.posisiKamera) {
+    perbaruiVisibilitasLODKendaraan(opsiSensor.daftarKendaraan, opsiSensor.posisiKamera, {
+      kendaraanWajib: opsiSensor.kendaraanAktif || opsiSensor.kendaraanPemain || null,
+      overviewPeta: Boolean(opsiSensor.overviewPeta)
+    });
   }
   if (typeof perbaruiSistemSPBU === 'function') perbaruiSistemSPBU(dt, waktu);
   if (typeof perbaruiBengkelMobil === 'function') perbaruiBengkelMobil(dt, waktu);
@@ -266,6 +294,8 @@ function perbaruiBangunan(dt, posisiKarakter, waktu = 0, opsiSensor = {}) {
     const fokusKar = (opsiSensor && opsiSensor.karakterFokus) || null;
     const konteksAktor = { waktuHari: waktuHariAktif, cuaca: cuacaAktif };
     const adaLodAnim = typeof evaluasiLODAnimasiAktor === 'function';
+    const adaLodVis = typeof perbaruiVisibilitasLODAktor === 'function';
+    const pemakamanAktifFrame = typeof SISTEM_PEMAKAMAN !== 'undefined' && SISTEM_PEMAKAMAN.aktif;
 
     for (let idxAk = 0; idxAk < AKTOR_BANGUNAN.length; idxAk++) {
       const aktor = AKTOR_BANGUNAN[idxAk];
@@ -275,6 +305,25 @@ function perbaruiBangunan(dt, posisiKarakter, waktu = 0, opsiSensor = {}) {
         if (aktor.visible !== tampilSiang && !aktor.userData._dikendalikanLOD) aktor.visible = tampilSiang;
         if (!tampilSiang) continue;
       }
+      if (posPem && aktor.position) {
+        const ind = aktor.parent && aktor.parent.position ? aktor.parent.position : { x: 0, y: 0, z: 0 };
+        const wx = ind.x + (aktor.position.x || 0);
+        const wy = ind.y + (aktor.position.y || 0);
+        const wz = ind.z + (aktor.position.z || 0);
+        aktor.userData._jarakPemain = Math.hypot((posPem.x || 0) - wx, (posPem.y || 0) - wy, (posPem.z || 0) - wz);
+      }
+
+      const wajibVis = aktor === fokusKar
+        || (aktor.userData._jarakPemain !== undefined && aktor.userData._jarakPemain < 14)
+        || (pemakamanAktifFrame && typeof apakahAktorPemakaman === 'function' && apakahAktorPemakaman(aktor))
+        || (typeof apakahAktorDamkar === 'function' && apakahAktorDamkar(aktor))
+        || (typeof apakahAktorSedangBertugasMedis === 'function' && apakahAktorSedangBertugasMedis(aktor));
+
+      // Pastikan SELURUH 154+ aktor mendapat distance culling & outline culling (termasuk AI/Pantai/Danau/Hantu/Masjid/Bengkel!)
+      if (adaLodVis && posKam) {
+        perbaruiVisibilitasLODAktor(aktor, posKam, { wajibTampil: wajibVis });
+      }
+
       if (barberSibuk && barberSibuk.tukangCukur === aktor) continue;
       if (typeof apakahAktorDalamPertarungan === 'function' && apakahAktorDalamPertarungan(aktor)) continue;
       if (typeof apakahAktorSedangBertugasMedis === 'function' && apakahAktorSedangBertugasMedis(aktor)) continue;
@@ -297,20 +346,12 @@ function perbaruiBangunan(dt, posisiKarakter, waktu = 0, opsiSensor = {}) {
       if (typeof apakahAktorPemakaman === 'function' && apakahAktorPemakaman(aktor)) continue;
       if (aktor.userData.dikelolaAlam) continue;
 
-      if (posPem && aktor.position) {
-        const ind = aktor.parent && aktor.parent.position ? aktor.parent.position : { x: 0, y: 0, z: 0 };
-        const wx = ind.x + (aktor.position.x || 0);
-        const wy = ind.y + (aktor.position.y || 0);
-        const wz = ind.z + (aktor.position.z || 0);
-        aktor.userData._jarakPemain = Math.hypot((posPem.x || 0) - wx, (posPem.y || 0) - wy, (posPem.z || 0) - wz);
-      }
-
       let bolehAnim = true;
       let dtAnim = dt;
       if (adaLodAnim) {
         const stLod = evaluasiLODAnimasiAktor(aktor, dt, {
           posisiKamera: posKam,
-          wajibTampil: aktor === fokusKar || (aktor.userData._jarakPemain !== undefined && aktor.userData._jarakPemain < 12)
+          wajibTampil: wajibVis
         });
         bolehAnim = stLod.update;
         dtAnim = stLod.dt;
@@ -478,6 +519,12 @@ function buatAlatBangunan(THREE, opsi = {}) {
       progres: MODE_PINTU_GLOBAL === 'buka' ? 1 : 0,
       blok
     };
+    for (const ndP of [opsiPintu.daunKiri, opsiPintu.daunKanan, opsiPintu.lampu]) {
+      if (ndP) {
+        ndP.userData = ndP.userData || {};
+        ndP.userData.dinamis = true;
+      }
+    }
     DAFTAR_PINTU.push(entri);
     return entri;
   }
@@ -618,6 +665,10 @@ function buatBangunan(THREE, grup) {
     PEMBUAT_BANGUNAN[b.jenis](g, b, alat);
     grup.add(g);
     if (b._namaBangunan) {
+      g.userData.namaBangunan = b._namaBangunan;
+      g.userData.adalahBangunanPeta = true;
+      const adalahLandmark = b._namaBangunan === 'Pusat kota' || b._namaBangunan === 'Masjid' || b._namaBangunan === 'Bandara' || b._namaBangunan === 'Rumah sakit';
+      g.userData.jarakLOD = adalahLandmark ? 380 : 285;
       if (!GRUP_BANGUNAN_PETA[b._namaBangunan]) GRUP_BANGUNAN_PETA[b._namaBangunan] = [];
       GRUP_BANGUNAN_PETA[b._namaBangunan].push(g);
     }

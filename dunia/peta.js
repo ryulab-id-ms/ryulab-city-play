@@ -289,7 +289,7 @@ function buatPeta(THREE) {
     if (alam) alam.perbarui(dt, { hujan: hujan.visible });
     if (typeof perbaruiBangunan === 'function') perbaruiBangunan(dt, pusat, waktuPeta, opsiSensor);
     if (typeof perbaruiTrafficAI === 'function') perbaruiTrafficAI(dt, { waktu: waktuPeta, pusat });
-    if (lod) lod.perbarui(posisiKamera || pusat, { dt });
+    if (lod) lod.perbarui(posisiKamera || pusat, { dt, overviewPeta: Boolean(opsiSensor && opsiSensor.overviewPeta) });
     if (!hujan.visible) return;
     hujan.position.set(pusat.x, pusat.y - 1, pusat.z);
     const a = geoHujan.attributes.position;
