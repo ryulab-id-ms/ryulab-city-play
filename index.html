@@ -194,10 +194,15 @@
   #areaPreview:fullscreen { width: 100vw; height: 100vh; padding: 12px; background: #0b1113; }
   #areaPreview:fullscreen #barAtasPreview { display: none; }
 
+  body.panel-hp-tutup #panelKontrol { display: none; }
+  body.panel-hp-tutup #areaPreview { padding: 6px; gap: 4px; }
   @media (max-width: 759px) {
     #aplikasi { flex-direction: column-reverse; }
-    #panelKontrol { width: 100%; height: auto; max-height: 40dvh; border-right: none; border-top: 1px solid var(--tepis); }
-    #areaPreview { padding: 8px; gap: 4px; }
+    #panelKontrol { width: 100%; height: auto; max-height: 44dvh; border-right: none; border-top: 1px solid var(--tepis); }
+    #areaPreview { padding: 6px; gap: 4px; }
+    #barAtasPreview { font-size: 11px; gap: 4px; }
+    #alatPreview button { padding: 3px 7px; font-size: 11px; }
+    #panggung { border-radius: 10px; }
   }
 </style>
 <div id="aplikasi">
@@ -435,6 +440,7 @@
         <button id="tombolLihatPetaAtas" type="button" aria-pressed="false">Lihat Peta</button>
         <button id="tombolShowStatusAtas" type="button" aria-pressed="false">Show Status: OFF</button>
         <button id="tombolKeyBinding" type="button" aria-pressed="false">Key Binding</button>
+        <button id="tombolKontrolHP" type="button" aria-pressed="false">Kontrol HP: OFF</button>
         <button id="tombolPortrait" type="button" aria-pressed="true">Portrait 9:16</button>
         <button id="tombolLandscape" type="button" aria-pressed="false">Landscape 16:9</button>
         <button id="tombolFullscreenAtas" class="tombolAksen" type="button">Fullscreen</button>
@@ -1093,6 +1099,7 @@
 <script src="dunia/jalur.js"></script>
 <script src="sistem/vfx.js"></script>
 <script src="sistem/controller.js"></script>
+<script src="sistem/smartphone_controller_web.js"></script>
 <script>
 (function () {
   const info = document.getElementById('info');
@@ -2821,6 +2828,44 @@
     }
   });
   controller.pasang(window);
+  const tombolKontrolHP = document.getElementById('tombolKontrolHP');
+  const sinkronTombolKontrolHP = (aktifHp) => {
+    if (!tombolKontrolHP) return;
+    tombolKontrolHP.textContent = aktifHp ? 'Kontrol HP: ON' : 'Kontrol HP: OFF';
+    tombolKontrolHP.setAttribute('aria-pressed', Boolean(aktifHp));
+  };
+  const smartphoneControllerWeb = typeof buatSmartphoneControllerWeb === 'function'
+    ? buatSmartphoneControllerWeb({
+        controller,
+        wadah: panggung,
+        padaTogglePanel() {
+          document.body.classList.toggle('panel-hp-tutup');
+          if (typeof ukur === 'function') ukur();
+        },
+        padaToggleFullscreen() {
+          if (document.fullscreenElement || document.body.classList.contains('mode-bersih')) {
+            keluarFullscreen();
+          } else {
+            masukFullscreen();
+          }
+        },
+        padaUbahAktif(aktifHp) {
+          sinkronTombolKontrolHP(aktifHp);
+          if (typeof ukur === 'function') ukur();
+        }
+      })
+    : null;
+  if (smartphoneControllerWeb) {
+    sinkronTombolKontrolHP(smartphoneControllerWeb.state.aktif);
+    if (smartphoneControllerWeb.state.perangkat && smartphoneControllerWeb.state.perangkat.adalahSmartphone) {
+      document.body.classList.add('panel-hp-tutup');
+    }
+    if (tombolKontrolHP) {
+      tombolKontrolHP.onclick = () => {
+        smartphoneControllerWeb.aturAktif(!smartphoneControllerWeb.state.aktif, true);
+      };
+    }
+  }
   const tombolCuaca = document.createElement('button');
   tombolCuaca.type = 'button';
   tombolCuaca.textContent = 'Hujan';
@@ -3169,9 +3214,19 @@
 
   function ukur() {
     const aw = Math.max(120, wadahPanggung.clientWidth), ah = Math.max(120, wadahPanggung.clientHeight);
-    const r = modeRasio === 'landscape' ? (16 / 9) : (9 / 16);
-    const w = Math.floor(Math.min(aw, ah * r));
-    const h = Math.floor(w / r);
+    const penuhHp = Boolean(
+      (smartphoneControllerWeb && smartphoneControllerWeb.state.aktif && window.innerWidth <= 920) ||
+      document.body.classList.contains('panel-hp-tutup')
+    );
+    let w, h;
+    if (penuhHp) {
+      w = Math.floor(aw);
+      h = Math.floor(ah);
+    } else {
+      const r = modeRasio === 'landscape' ? (16 / 9) : (9 / 16);
+      w = Math.floor(Math.min(aw, ah * r));
+      h = Math.floor(w / r);
+    }
     panggung.style.width = w + 'px';
     panggung.style.height = h + 'px';
     renderer.setSize(w, h, false);
@@ -3853,6 +3908,19 @@
     if (stateFaceRig.fonemAktif !== fonemUiLalu) {
       fonemUiLalu = stateFaceRig.fonemAktif;
       perbaruiUiFaceRig();
+    }
+    if (smartphoneControllerWeb) {
+      const petunjukTampil = Boolean(petunjukMobil && !petunjukMobil.hidden);
+      const teksPetunjuk = petunjukTampil ? (petunjukMobil.textContent || '') : '';
+      const labelAksiHp = /cukur/i.test(teksPetunjuk) ? 'CUKUR'
+        : (/lift|lantai/i.test(teksPetunjuk) ? 'LIFT'
+        : (/bensin|spbu|bbm/i.test(teksPetunjuk) ? 'BBM'
+        : (/masuk|naik|mobil|motor|skuter/i.test(teksPetunjuk) ? 'NAIK' : 'AKSI')));
+      smartphoneControllerWeb.perbaruiStatus({
+        sedangMengemudi: Boolean(controller && controller.state && controller.state.sedangMengemudi),
+        adaInteraksiDekat: petunjukTampil && /\[E\]/i.test(teksPetunjuk),
+        labelAksi: labelAksiHp
+      });
     }
     if (pengelolaOptimasiRender) {
       const fokusRender = diPeta

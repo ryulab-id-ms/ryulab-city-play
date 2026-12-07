@@ -36,7 +36,7 @@ const KATEGORI_KATALOG_PROYEK = [
   {
     "id": "sistem",
     "label": "Sistem & Skenario",
-    "jumlah": 71,
+    "jumlah": 72,
     "baru": 37,
     "upgrade": 12
   },
@@ -2801,6 +2801,11 @@ const DAFTAR_FILE_PROYEK = [
     "path": "sistem/skenario/warung_kopi.js",
     "kategori": "sistem",
     "status": "baru"
+  },
+  {
+    "path": "sistem/smartphone_controller_web.js",
+    "kategori": "sistem",
+    "status": "stabil"
   },
   {
     "path": "sistem/spbu.js",

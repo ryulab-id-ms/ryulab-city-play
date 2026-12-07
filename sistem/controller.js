@@ -60,7 +60,8 @@ function buatControllerKarakter(opsi = {}) {
     suspensi: { depan: 0, belakang: 0, vDepan: 0, vBelakang: 0, yLalu: null },
     wheelie: { sudut: 0, vSudut: 0, aktif: false, target: 0, menyentuhTanah: false, impulsTurun: 0 },
     jatuhMotor: null,
-    ekspresiOtomatis: { mimik: null, sisa: 0 }
+    ekspresiOtomatis: { mimik: null, sisa: 0 },
+    analog: { maju: 0, samping: 0, aktif: false }
   };
 
   function adalahInputForm(target) {
@@ -210,6 +211,19 @@ function buatControllerKarakter(opsi = {}) {
 
   function bersihkanTombol() {
     tombol.clear();
+    state.analog.maju = 0;
+    state.analog.samping = 0;
+    state.analog.aktif = false;
+  }
+
+  function aturInputAnalog(samping = 0, maju = 0) {
+    const sx = Number.isFinite(samping) ? Math.max(-1, Math.min(1, samping)) : 0;
+    const my = Number.isFinite(maju) ? Math.max(-1, Math.min(1, maju)) : 0;
+    const aktif = Math.hypot(sx, my) > 0.08;
+    state.analog.samping = aktif ? sx : 0;
+    state.analog.maju = aktif ? my : 0;
+    state.analog.aktif = aktif;
+    return { maju: state.analog.maju, samping: state.analog.samping, aktif };
   }
 
   function pasang(target = typeof window !== 'undefined' ? window : null) {
@@ -434,9 +448,12 @@ function buatControllerKarakter(opsi = {}) {
   }
 
   function arahInput() {
-    const maju = (tombol.has('w') ? 1 : 0) - (tombol.has('s') ? 1 : 0);
-    const samping = (tombol.has('d') ? 1 : 0) - (tombol.has('a') ? 1 : 0);
-    return { maju, samping, bergerak: maju !== 0 || samping !== 0 };
+    const kMaju = (tombol.has('w') ? 1 : 0) - (tombol.has('s') ? 1 : 0);
+    const kSamping = (tombol.has('d') ? 1 : 0) - (tombol.has('a') ? 1 : 0);
+    const maju = kMaju !== 0 ? kMaju : (state.analog.aktif ? state.analog.maju : 0);
+    const samping = kSamping !== 0 ? kSamping : (state.analog.aktif ? state.analog.samping : 0);
+    const mag = Math.hypot(maju, samping);
+    return { maju, samping, kekuatan: Math.min(1, mag), bergerak: mag > 0.08 };
   }
 
   function perbaruiFisikaLompat(dt, skalaDunia = 1) {
@@ -1737,6 +1754,7 @@ function buatControllerKarakter(opsi = {}) {
     padaKeyDown,
     padaKeyUp,
     bersihkanTombol,
+    aturInputAnalog,
     lompat,
     aturJalan,
     aturLari,

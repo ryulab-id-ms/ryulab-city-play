@@ -912,6 +912,7 @@ console.log('jalur.js jalan, simpul:', graf.simpul.length, 'sisi:', graf.sisi.le
 // Uji controller.js: WASD, lari 'R', lompat 'SPACE', dan wall sliding
 vm.runInContext(fs.readFileSync('sistem/vfx.js','utf8')+';this.VFX={buatSistemVFX}',ctx);
 vm.runInContext(fs.readFileSync('sistem/controller.js','utf8')+';this.CR={ATURAN_CONTROLLER,buatControllerKarakter}',ctx);
+vm.runInContext(fs.readFileSync('sistem/smartphone_controller_web.js','utf8')+';this.SCW={ATURAN_SMARTPHONE_CONTROLLER,deteksiPerangkatSmartphone,hitungVektorJoystick,buatSmartphoneControllerWeb}',ctx);
 const ctrlKar = ctx.CR.buatControllerKarakter();
 const pKontrol = { position: { x: 0, y: 0, z: -8, set(x,y,z){ Object.assign(this,{x,y,z}); } }, rotation: { y: 0 } };
 ctrlKar.padaKeyDown({ code: 'KeyW', key: 'w' });
@@ -6241,6 +6242,119 @@ ctx.TR.bersihkanTrafficAI();
     throw new Error('12af: jumlah file katalog_proyek.js kurang dari 605: ' + ctx.KAT.DAFTAR_FILE_PROYEK.length);
   }
   console.log(`12af OK: Pohon 3D organik (cemara ${gDauCem.userData.jumlahSegitiga} tris, rindang ${gDauRin.userData.jumlahSegitiga} tris), InstancedMesh awan/bintang/sungai/hutan, Spatial Grid (${statGrid.jumlahSel} sel), & Optimasi Render (Shadow 1024px/2f, hemat ${stOptAF.shadowPassDilewati} pass) lulus! file: ${ctx.KAT.DAFTAR_FILE_PROYEK.length}`);
+}
+
+// 12ag. Uji Smartphone Virtual Controller Web (sistem/smartphone_controller_web.js)
+//       + Dukungan Input Analog Joystick 360° & D-Pad WASD + Seluruh Shortcut Keyboard + Mode Mengemudi HP
+{
+  const SCW = ctx.SCW;
+  const htmlAG = fs.readFileSync('index.html', 'utf8');
+
+  // 1. Deteksi perangkat Smartphone vs Desktop
+  const detAndroid = SCW.deteksiPerangkatSmartphone({
+    window: { innerWidth: 390, innerHeight: 844, ontouchstart: null, matchMedia: () => ({ matches: true }) },
+    navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36', maxTouchPoints: 5 }
+  });
+  const detDesktop = SCW.deteksiPerangkatSmartphone({
+    window: { innerWidth: 1920, innerHeight: 1080, matchMedia: () => ({ matches: false }) },
+    navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0', maxTouchPoints: 0 }
+  });
+  if (!detAndroid.adalahSmartphone || detAndroid.orientasi !== 'portrait' || detDesktop.adalahSmartphone || detDesktop.orientasi !== 'landscape') {
+    throw new Error('12ag: deteksiPerangkatSmartphone salah: ' + JSON.stringify({ detAndroid, detDesktop }));
+  }
+
+  // 2. Kalkulasi vektor joystick 360 derajat & deadzone
+  const vDz = SCW.hitungVektorJoystick(2, -2, 46);
+  const vAtas = SCW.hitungVektorJoystick(0, -46, 46);
+  const vKanan = SCW.hitungVektorJoystick(46, 0, 46);
+  if (vDz.aktif || vDz.maju !== 0 || !vAtas.aktif || vAtas.maju < 0.98 || !vKanan.aktif || vKanan.samping < 0.98) {
+    throw new Error('12ag: hitungVektorJoystick tidak akurat: ' + JSON.stringify({ vDz, vAtas, vKanan }));
+  }
+
+  // 3. Integrasi penuh dengan sistem/controller.js (Analog Joystick + D-Pad WASD + seluruh shortcut Q/R/Space/E/X/Z/J/T/L/?/Esc)
+  let trInteraksi = 0, trSerang = 0, trDuduk = 0;
+  const evGlobal = [];
+  const ctrlHp = ctx.CR.buatControllerKarakter({
+    padaTriggerInteraksi: () => { trInteraksi++; },
+    padaTriggerSerang: () => { trSerang++; },
+    padaTriggerDuduk: () => { trDuduk++; }
+  });
+  const scHp = SCW.buatSmartphoneControllerWeb({
+    controller: ctrlHp,
+    aktifAwal: true,
+    lewatWindow: false,
+    padaEventShortcut: (jenis, info) => { if (jenis === 'keydown') evGlobal.push(info.code); }
+  });
+
+  // 3a. Analog Joystick 360 menggerakkan karakter maju-kanan
+  const karHp = { position: { x: 0, y: 0, z: -8, set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: { y: 0 } };
+  scHp.aturJoystick(32, -32, 46);
+  const resJoy = ctrlHp.perbarui(0.15, karHp, { sudutKamera: 0, pijakan: () => 0, kolisi3D: false });
+  if (!resJoy.bergerak || karHp.position.z >= -8 || karHp.position.x <= 0) {
+    throw new Error('12ag: joystick analog gagal menggerakkan karakter: ' + JSON.stringify({ resJoy, pos: karHp.position }));
+  }
+  scHp.resetJoystick();
+  if (ctrlHp.arahInput().bergerak) throw new Error('12ag: resetJoystick gagal menghentikan input analog');
+
+  // 3b. Mode D-Pad WASD
+  scHp.aturModeGerak('dpad');
+  scHp.tekanShortcut('KeyW');
+  scHp.tekanShortcut('KeyA');
+  const arDPad = ctrlHp.arahInput();
+  if (arDPad.maju !== 1 || arDPad.samping !== -1) {
+    throw new Error('12ag: tombol D-Pad W+A gagal terbaca di controller: ' + JSON.stringify(arDPad));
+  }
+  scHp.lepasSemua();
+  if (ctrlHp.arahInput().bergerak) throw new Error('12ag: lepasSemua gagal mereset tombol D-Pad (anti-stuck)');
+
+  // 3c. Seluruh shortcut aksi & pose
+  scHp.ketukShortcut('KeyR');
+  if (!ctrlHp.sedangLari()) throw new Error('12ag: tombol HP [R] Lari gagal aktif');
+  scHp.ketukShortcut('KeyQ');
+  if (!ctrlHp.sedangJalan()) throw new Error('12ag: tombol HP [Q] Jalan Auto gagal aktif');
+  scHp.ketukShortcut('KeyJ');
+  if (!ctrlHp.state.sedangJongkok) throw new Error('12ag: tombol HP [J] Jongkok gagal aktif');
+  scHp.ketukShortcut('KeyT');
+  if (!ctrlHp.state.sedangTiarap) throw new Error('12ag: tombol HP [T] Tiarap gagal aktif');
+  scHp.ketukShortcut('KeyT'); // matikan tiarap
+  scHp.ketukShortcut('KeyZ');
+  scHp.ketukShortcut('KeyE');
+  scHp.ketukShortcut('KeyX');
+  scHp.tekanShortcut('Space');
+  const lompatOk = !ctrlHp.state.diTanah;
+  scHp.lepasShortcut('Space');
+  scHp.ketukShortcut('Slash');
+  scHp.ketukShortcut('Escape');
+  if (trInteraksi < 1 || trSerang < 1 || trDuduk < 1 || !lompatOk || !evGlobal.includes('Slash') || !evGlobal.includes('Escape')) {
+    throw new Error('12ag: shortcut E/X/Z/Space/?/Esc gagal dipicu: ' + JSON.stringify({ trInteraksi, trSerang, trDuduk, lompatOk, evGlobal }));
+  }
+
+  // 3d. Mode mengemudi otomatis & Lampu [L] + Turbo [Space]
+  ctrlHp.state.sedangMengemudi = true;
+  ctrlHp.state.lampuAktif = true;
+  scHp.perbaruiStatus({ sedangMengemudi: true, paksa: true });
+  scHp.ketukShortcut('KeyL');
+  scHp.tekanShortcut('KeyW');
+  scHp.tekanShortcut('Space');
+  const driveOk = scHp.state.modeMengemudi && !ctrlHp.state.lampuAktif && ctrlHp.tombol.has('w') && ctrlHp.tombol.has('space');
+  scHp.lepasSemua();
+  if (!driveOk || ctrlHp.tombol.size !== 0) {
+    throw new Error('12ag: mode mengemudi HP (Gas/Turbo/Lampu/Anti-stuck) gagal');
+  }
+
+  // 4. Validasi integrasi index.html & katalog 606 file
+  const idxCtrl = htmlAG.indexOf('sistem/controller.js');
+  const idxHp = htmlAG.indexOf('sistem/smartphone_controller_web.js');
+  if (idxCtrl < 0 || idxHp < 0 || idxHp < idxCtrl) {
+    throw new Error('12ag: sistem/smartphone_controller_web.js harus dimuat di index.html setelah sistem/controller.js');
+  }
+  for (const tk of ['tombolKontrolHP', 'buatSmartphoneControllerWeb', 'panel-hp-tutup']) {
+    if (!htmlAG.includes(tk)) throw new Error('12ag: integrasi UI HP hilang di index.html: ' + tk);
+  }
+  if (ctx.KAT.DAFTAR_FILE_PROYEK.length < 606 || !ctx.KAT.DAFTAR_FILE_PROYEK.some(f => f.path === 'sistem/smartphone_controller_web.js')) {
+    throw new Error('12ag: katalog_proyek.js belum mencatat sistem/smartphone_controller_web.js (total: ' + ctx.KAT.DAFTAR_FILE_PROYEK.length + ')');
+  }
+  console.log(`12ag OK: Smartphone Controller Web (Joystick 360° + D-Pad WASD + Mode Mengemudi + 16 Shortcut + Anti-Stuck) lulus! file: ${ctx.KAT.DAFTAR_FILE_PROYEK.length}`);
 }
 
 console.log('kolisi.js & kamera_ruangan.js jalan, kotak 3D:', ctx.KL.RINTANGAN_3D.length, 'bangunan:', statKolisi.bangunan, 'objek:', statKolisi.objek, 'alam:', statKolisi.alam, 'jalan:', statKolisi.jalan, 'lantai:', statKolisi.lantai, 'bagianHumanoid:', bagHuman.length, 'jarakCamRuang:', jarakCamKeKar.toFixed(2), 'puncak kepala pintu:', maksKepalaPintu.toFixed(2));

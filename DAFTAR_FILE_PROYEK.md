@@ -1,6 +1,6 @@
 # Daftar File Modular Proyek (`Project-3D-ai`)
 
-Total file `.js` modular tercatat: **605 file** (**179 baru**, **42 upgrade**).
+Total file `.js` modular tercatat: **606 file** (**179 baru**, **42 upgrade**).
 Dokumen ini sinkron 1:1 dengan `sistem/katalog_proyek.js` yang ditampilkan di UI panel **Inventaris File Proyek (.js)** dan diverifikasi oleh `uji.js`.
 
 ## Ringkasan Per Folder
@@ -11,7 +11,7 @@ Dokumen ini sinkron 1:1 dengan `sistem/katalog_proyek.js` yang ditampilkan di UI
 | `properti/` | Properti 3D | 202 | 78 | 2 |
 | `bangunan/` | Bangunan & Lokasi | 30 | 1 | 19 |
 | `animasi/` | Animasi & Pose | 89 | 50 | 7 |
-| `sistem/` | Sistem & Skenario | 71 | 37 | 12 |
+| `sistem/` | Sistem & Skenario | 72 | 37 | 12 |
 | `dunia/` | Dunia, Terrain & Jalan | 39 | 0 | 1 |
 | `face_rig/` | Face Rig & Mimik | 39 | 0 | 0 |
 | `gaya_rambut/` | Gaya Rambut | 3 | 0 | 0 |
