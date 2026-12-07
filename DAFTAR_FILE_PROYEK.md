@@ -1,0 +1,245 @@
+# Daftar File Modular Proyek (`Project-3D-ai`)
+
+Total file `.js` modular tercatat: **605 file** (**179 baru**, **42 upgrade**).
+Dokumen ini sinkron 1:1 dengan `sistem/katalog_proyek.js` yang ditampilkan di UI panel **Inventaris File Proyek (.js)** dan diverifikasi oleh `uji.js`.
+
+## Ringkasan Per Folder
+
+| Folder | Label | Total `.js` | Baru | Upgrade |
+| :--- | :--- | :---: | :---: | :---: |
+| `karakter/` | Karakter | 129 | 13 | 1 |
+| `properti/` | Properti 3D | 202 | 78 | 2 |
+| `bangunan/` | Bangunan & Lokasi | 30 | 1 | 19 |
+| `animasi/` | Animasi & Pose | 89 | 50 | 7 |
+| `sistem/` | Sistem & Skenario | 71 | 37 | 12 |
+| `dunia/` | Dunia, Terrain & Jalan | 39 | 0 | 1 |
+| `face_rig/` | Face Rig & Mimik | 39 | 0 | 0 |
+| `gaya_rambut/` | Gaya Rambut | 3 | 0 | 0 |
+| `kamera/` | Kamera & POV | 3 | 0 | 0 |
+
+## Daftar File Baru (`[BARU]`)
+
+- `karakter/pak_rt.js`
+- `karakter/pekerja_pabrik.js`
+- `karakter/pengurus_jenazah.js`
+- `karakter/penjaga_makam.js`
+- `karakter/petugas_bandara.js`
+- `karakter/pilot.js`
+- `karakter/resepsionis_bengkel.js`
+- `karakter/supir_damkar.js`
+- `karakter/supir_jenazah.js`
+- `karakter/tukang_bangunan.js`
+- `karakter/tukang_gali_kubur.js`
+- `karakter/tukang_parkir.js`
+- `karakter/tukang_ukir_nisan.js`
+- `properti/fasilitas/ayunan_taman.js`
+- `properti/fasilitas/bangku_taman.js`
+- `properti/fasilitas/bendera_kuning.js`
+- `properti/fasilitas/gawang_bola.js`
+- `properti/fasilitas/gazebo_taman.js`
+- `properti/fasilitas/jenazah_kafan.js`
+- `properti/fasilitas/jungkat_jungkit.js`
+- `properti/fasilitas/kain_keranda_hijau.js`
+- `properti/fasilitas/karangan_bunga_duka.js`
+- `properti/fasilitas/keranda_jenazah.js`
+- `properti/fasilitas/kerucut_parkir.js`
+- `properti/fasilitas/komidi_putar.js`
+- `properti/fasilitas/kompresor_angin.js`
+- `properti/fasilitas/kursi_pelayat.js`
+- `properti/fasilitas/lampu_stadion.js`
+- `properti/fasilitas/lemari_pendingin_jenazah.js`
+- `properti/fasilitas/loker_petugas.js`
+- `properti/fasilitas/lubang_kuburan.js`
+- `properti/fasilitas/meja_checkin.js`
+- `properti/fasilitas/meja_jenazah.js`
+- `properti/fasilitas/meja_komando.js`
+- `properti/fasilitas/meja_mandikan_jenazah.js`
+- `properti/fasilitas/mesin_konveyor.js`
+- `properti/fasilitas/nisan_ukiran.js`
+- `properti/fasilitas/papan_antrian_servis.js`
+- `properti/fasilitas/papan_liang_lahat.js`
+- `properti/fasilitas/papan_skor.js`
+- `properti/fasilitas/perancah_bangunan.js`
+- `properti/fasilitas/perosotan_taman.js`
+- `properti/fasilitas/puing_kebakaran.js`
+- `properti/fasilitas/rak_palet.js`
+- `properti/fasilitas/rak_peralatan_sar.js`
+- `properti/fasilitas/rak_selang_damkar.js`
+- `properti/fasilitas/rambu_paku_bahaya.js`
+- `properti/fasilitas/rangkaian_bunga_keranda.js`
+- `properti/fasilitas/silo_industri.js`
+- `properti/fasilitas/tabung_apar.js`
+- `properti/fasilitas/taburan_bunga_makam.js`
+- `properti/fasilitas/tempat_sampah.js`
+- `properti/fasilitas/tenda_duka.js`
+- `properti/fasilitas/tribun_penonton.js`
+- `properti/fasilitas/xray_bagasi.js`
+- `properti/kendaraan/mobil_jenazah.js`
+- `properti/kendaraan/pesawat_terbang.js`
+- `properti/peralatan/alat_press_tambal.js`
+- `properti/peralatan/ban_dalam_bocor.js`
+- `properti/peralatan/bendera_kuning_tangan.js`
+- `properti/peralatan/buku_spidol.js`
+- `properti/peralatan/cangkul.js`
+- `properti/peralatan/clipboard_medis.js`
+- `properti/peralatan/corong_oli.js`
+- `properti/peralatan/dongkrak_mobil.js`
+- `properti/peralatan/ember_gayung_jenazah.js`
+- `properti/peralatan/kacamata_hitam_duka.js`
+- `properti/peralatan/kardus_logistik.js`
+- `properti/peralatan/keranjang_bunga_tabur.js`
+- `properti/peralatan/keranjang_teh.js`
+- `properti/peralatan/kuas_cat_roll.js`
+- `properti/peralatan/kunci_pas.js`
+- `properti/peralatan/meja_gambar_proyek.js`
+- `properti/peralatan/nampan_kopi.js`
+- `properti/peralatan/nozzle_bbm.js`
+- `properti/peralatan/pahat_nisan.js`
+- `properti/peralatan/palu_tambal.js`
+- `properti/peralatan/palu_tukang.js`
+- `properti/peralatan/payung_hitam.js`
+- `properti/peralatan/radio_ht.js`
+- `properti/peralatan/ranjau_paku.js`
+- `properti/peralatan/sapu_lidi.js`
+- `properti/peralatan/scanner_kasir.js`
+- `properti/peralatan/sekop_kubur.js`
+- `properti/peralatan/selang_damkar.js`
+- `properti/peralatan/selang_hisap_air.js`
+- `properti/peralatan/stik_parkir.js`
+- `properti/peralatan/tas_belanja.js`
+- `properti/peralatan/teropong.js`
+- `properti/peralatan/tongkat_pendaki.js`
+- `properti/rumah_tangga/rak_sepatu_masjid.js`
+- `bangunan/bandara.js`
+- `animasi/aktivitas/bayar_kasir.js`
+- `animasi/aktivitas/belanja_tawar.js`
+- `animasi/aktivitas/beri_pakan_ternak.js`
+- `animasi/aktivitas/bermain_taman.js`
+- `animasi/aktivitas/cek_rekam_medis.js`
+- `animasi/aktivitas/dzikir_duduk.js`
+- `animasi/aktivitas/hangatkan_tangan_api.js`
+- `animasi/aktivitas/hormat_upacara.js`
+- `animasi/aktivitas/kerja_logistik.js`
+- `animasi/aktivitas/lapor_radio_ht.js`
+- `animasi/aktivitas/lindungi_hujan.js`
+- `animasi/aktivitas/menulis_papan.js`
+- `animasi/aktivitas/menyapu_makam.js`
+- `animasi/aktivitas/ngobrol_santai.js`
+- `animasi/aktivitas/olahraga_jogging.js`
+- `animasi/aktivitas/pilih_barang_rak.js`
+- `animasi/aktivitas/sajikan_pesanan.js`
+- `animasi/aktivitas/senam_peregangan.js`
+- `animasi/aktivitas/siaga_barber.js`
+- `animasi/aktivitas/siaga_medis.js`
+- `animasi/aktivitas/tausiah_imam.js`
+- `animasi/aktivitas/ziarah_doa.js`
+- `animasi/bengkel/daftar_resepsionis.js`
+- `animasi/bengkel/layani_antrian_bengkel.js`
+- `animasi/bengkel/perbaiki_mobil_kap.js`
+- `animasi/bengkel/perbaiki_mobil_kolong.js`
+- `animasi/bengkel/perbaiki_motor_mesin.js`
+- `animasi/kebakaran/panik_kebakaran.js`
+- `animasi/kebakaran/renovasi_bangunan.js`
+- `animasi/kebakaran/sedot_air_damkar.js`
+- `animasi/kebakaran/semprot_api_damkar.js`
+- `animasi/parkir/atur_parkir.js`
+- `animasi/pemakaman/gali_kubur.js`
+- `animasi/pemakaman/gotong_keranda.js`
+- `animasi/pemakaman/kafani_jenazah.js`
+- `animasi/pemakaman/kibar_bendera_kuning.js`
+- `animasi/pemakaman/mandikan_jenazah.js`
+- `animasi/pemakaman/menangis_duka.js`
+- `animasi/pemakaman/menenangkan_duka.js`
+- `animasi/pemakaman/pegang_payung_hitam.js`
+- `animasi/pemakaman/sholat_jenazah.js`
+- `animasi/pemakaman/tabur_bunga.js`
+- `animasi/pemakaman/ukir_nisan.js`
+- `animasi/spbu/antri_bensin.js`
+- `animasi/spbu/bayar_bensin.js`
+- `animasi/spbu/buka_tangki_bensin.js`
+- `animasi/spbu/isi_bensin_nozzle.js`
+- `animasi/tambal_ban/dorong_motor_bocor.js`
+- `animasi/tambal_ban/tambal_ban_detail.js`
+- `animasi/tambal_ban/tebar_paku.js`
+- `sistem/alam_aktor.js`
+- `sistem/bengkel_mobil.js`
+- `sistem/bengkel_motor.js`
+- `sistem/evakuasi_kebakaran.js`
+- `sistem/katalog_proyek.js`
+- `sistem/kebakaran.js`
+- `sistem/outfit_duka.js`
+- `sistem/pemakaman.js`
+- `sistem/skenario/bandara.js`
+- `sistem/skenario/bengkel_mobil_antrian.js`
+- `sistem/skenario/bengkel_motor_antrian.js`
+- `sistem/skenario/damkar_sar.js`
+- `sistem/skenario/evakuasi_kebakaran.js`
+- `sistem/skenario/kebakaran_dan_renovasi.js`
+- `sistem/skenario/masjid.js`
+- `sistem/skenario/otomotif_spbu.js`
+- `sistem/skenario/pabrik_makam.js`
+- `sistem/skenario/pemakaman_lengkap.js`
+- `sistem/skenario/pertanian_alam.js`
+- `sistem/skenario/ranjau_paku_tambal_ban.js`
+- `sistem/skenario/rekreasi_mistis.js`
+- `sistem/skenario/ryulab_tower.js`
+- `sistem/skenario/sekolah.js`
+- `sistem/skenario/siklus_waktu_langit.js`
+- `sistem/skenario/spbu_antrian.js`
+- `sistem/skenario/supermarket.js`
+- `sistem/skenario/tukang_parkir.js`
+- `sistem/skenario/warung_kopi.js`
+- `sistem/spbu.js`
+- `sistem/tambal_ban.js`
+- `sistem/tukang_bangunan.js`
+- `sistem/tukang_parkir.js`
+- `sistem/vfx/vfx_kebakaran.js`
+- `sistem/vfx/vfx_kendaraan_rusak.js`
+- `sistem/vfx/vfx_pemakaman.js`
+- `sistem/vfx/vfx_renovasi.js`
+- `sistem/vfx/vfx_semprot_air.js`
+
+## Daftar File Diperbarui (`[UPGRADE]`)
+
+- `karakter/karakter.js`
+- `properti/kendaraan/mobil_pemadam.js`
+- `properti/properti.js`
+- `bangunan/bangunan.js`
+- `bangunan/bengkel_mobil.js`
+- `bangunan/bengkel_motor.js`
+- `bangunan/danau_pemancingan.js`
+- `bangunan/kebun_jagung.js`
+- `bangunan/lapangan.js`
+- `bangunan/masjid.js`
+- `bangunan/pabrik.js`
+- `bangunan/pantai.js`
+- `bangunan/pemadam_kebakaran.js`
+- `bangunan/pemakaman.js`
+- `bangunan/peternakan.js`
+- `bangunan/pom_bensin.js`
+- `bangunan/pos_sar.js`
+- `bangunan/pusat_kota.js`
+- `bangunan/rumah_sakit.js`
+- `bangunan/sawah_kebun_sayur.js`
+- `bangunan/taman_bermain.js`
+- `bangunan/tambal_ban.js`
+- `animasi/diam.js`
+- `animasi/jalan.js`
+- `animasi/lambai.js`
+- `animasi/lari.js`
+- `animasi/lompat.js`
+- `animasi/pose.js`
+- `animasi/profesi.js`
+- `sistem/ai.js`
+- `sistem/ai_autofix.js`
+- `sistem/aktivitas_npc.js`
+- `sistem/constraints.js`
+- `sistem/hantu.js`
+- `sistem/lod.js`
+- `sistem/masjid.js`
+- `sistem/medis.js`
+- `sistem/role.js`
+- `sistem/skenario.js`
+- `sistem/status.js`
+- `sistem/traffic.js`
+- `dunia/peta.js`

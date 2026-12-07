@@ -1,0 +1,113 @@
+================================================================================
+PANDUAN CARA DEPLOY ONLINE PROYEK 3D KE VERCEL
+Repositori GitHub : https://github.com/ryulab-id-ms/ryulab-city-play
+Arsitektur Proyek : Static Web App (index.html + 605 modul JS + Three.js r128 CDN)
+Build Step        : Tidak diperlukan (langsung siap tayang / zero-config)
+================================================================================
+
+--------------------------------------------------------------------------------
+METODE 1 (DISARANKAN): DEPLOY OTOMATIS VIA DASHBOARD VERCEL + GITHUB
+--------------------------------------------------------------------------------
+1. Buka situs https://vercel.com di browser.
+2. Klik "Sign Up" atau "Log In", lalu pilih "Continue with GitHub" menggunakan
+   akun GitHub Anda (ryulab-id-ms).
+3. Setelah masuk ke Dashboard Vercel, klik tombol "Add New..." -> pilih "Project".
+4. Pada bagian "Import Git Repository":
+   - Jika repositori belum muncul, klik "Adjust GitHub App Permissions" dan
+     berikan akses ke repositori "ryulab-city-play".
+   - Cari repositori "ryulab-city-play", lalu klik tombol "Import".
+5. Pada halaman "Configure Project", pastikan pengaturannya seperti berikut:
+   - Project Name     : ryulab-city-play (atau nama domain yang diinginkan)
+   - Framework Preset : Other
+   - Root Directory   : ./
+   - Build Command    : (biarkan KOSONG / OFF)
+   - Output Directory : (biarkan KOSONG / OFF — otomatis menyajikan index.html)
+   - Install Command  : (biarkan KOSONG / OFF)
+   - Environment Vars : Tidak perlu diisi
+6. Klik tombol "Deploy".
+7. Tunggu sekitar 15–45 detik sampai status berubah menjadi "Ready".
+8. Klik tombol "Visit" atau buka URL produksi Anda, biasanya:
+   https://ryulab-city-play.vercel.app
+
+KEUNTUNGAN METODE 1 (AUTO-DEPLOY):
+Setiap kali Anda mengubah kode di komputer lokal lalu menjalankan:
+  git add .
+  git commit -m "update fitur baru"
+  git push origin main
+Vercel akan OTOMATIS mendeteksi push terbaru dan memperbarui website online
+Anda dalam hitungan detik tanpa perlu upload manual!
+
+
+--------------------------------------------------------------------------------
+METODE 2 (ALTERNATIF): DEPLOY LANGSUNG DARI TERMINAL MENGGUNAKAN VERCEL CLI
+--------------------------------------------------------------------------------
+Jika ingin deploy langsung dari komputer tanpa membuka dashboard Vercel:
+
+1. Pastikan Node.js sudah terpasang (cek dengan: node -v).
+2. Install Vercel CLI secara global:
+     npm install -g vercel
+3. Buka PowerShell / Terminal di folder proyek:
+     cd "c:\Users\RYU\OneDrive\Desktop\Project-3D-ai"
+4. Login ke akun Vercel:
+     vercel login
+5. Jalankan deploy preview terlebih dahulu:
+     vercel
+   Saat ditanya interaktif:
+   - Set up and deploy?              -> Y
+   - Which scope?                    -> pilih akun Anda
+   - Link to existing project?       -> N (jika baru pertama kali)
+   - What's your project's name?     -> ryulab-city-play
+   - In which directory is your code -> ./ (tekan Enter)
+   - Want to modify these settings?  -> N (tekan Enter)
+6. Untuk menerbitkan ke URL produksi utama:
+     vercel --prod
+
+
+--------------------------------------------------------------------------------
+TIPS OPTIMALISASI & PENGUJIAN SEBELUM DEPLOY
+--------------------------------------------------------------------------------
+1. Uji regresi logika proyek sebelum push ke GitHub:
+     node uji.js
+   Pastikan berakhir dengan ExitCode: 0.
+
+2. Uji tampilan di browser secara lokal (HTTP server, bukan file://):
+     npx serve .
+   atau jika ada Python:
+     python -m http.server 8080
+   Lalu buka http://localhost:3000 (atau http://localhost:8080).
+
+3. (Opsional) Menambah Custom Domain di Vercel:
+   - Buka Project "ryulab-city-play" di Dashboard Vercel.
+   - Masuk ke tab "Settings" -> "Domains".
+   - Masukkan domain Anda dan ikuti instruksi DNS (A Record / CNAME).
+
+4. (Opsional) File vercel.json untuk Header Cache Aset JS:
+   Proyek ini langsung jalan TANPA vercel.json. Namun jika ingin mempercepat
+   loading ulang 605 file .js di browser pengunjung, Anda bisa menambahkan file
+   vercel.json di root proyek dengan isi:
+   {
+     "headers": [
+       {
+         "source": "/(.*)\\.js",
+         "headers": [
+           { "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }
+         ]
+       }
+     ]
+   }
+
+5. Catatan Penggunaan di Browser Pengunjung:
+   - Proyek memakai WebGL + Three.js r128 dari CDN (cdnjs.cloudflare.com).
+   - Pastikan perangkat pengunjung mengaktifkan Hardware Acceleration browser
+     agar FPS maksimal (gunakan preset LOD "Seimbang" atau "Performa" di panel
+     kiri bila dijalankan pada laptop/HP berspesifikasi rendah).
+
+
+--------------------------------------------------------------------------------
+CATATAN KEAMANAN GITHUB TOKEN
+--------------------------------------------------------------------------------
+- JANGAN pernah menyimpan GitHub Personal Access Token (ghp_...) di dalam file
+  proyek, README, atau .git/config yang bisa terbaca publik.
+- Untuk push berikutnya dari komputer lokal, gunakan Git Credential Manager
+  bawaan Git for Windows atau SSH Key GitHub agar akun tetap aman.
+================================================================================
